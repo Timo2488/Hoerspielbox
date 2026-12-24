@@ -1,0 +1,18 @@
+# Hörspielbox mit Beispielbibliothek, ganz ohne Audiobookshelf:
+#   docker compose -f demo/docker-compose.yml up --build
+# Danach http://localhost:3081 öffnen.
+services:
+  bibliothek:
+    image: node:22-alpine
+    command: node /demo/abs-demo.mjs
+    volumes:
+      - ./:/demo:ro
+  hoerspielbox:
+    build: ..
+    environment:
+      ABS_URL: http://bibliothek:13378
+      ABS_API_KEY: demo
+    ports:
+      - "3081:3080"
+    depends_on:
+      - bibliothek

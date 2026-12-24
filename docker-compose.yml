@@ -1,0 +1,12 @@
+# Vorher .env.example nach .env kopieren und ausfüllen.
+services:
+  hoerspielbox:
+    build: .
+    image: hoerspielbox:latest
+    container_name: hoerspielbox
+    env_file: .env
+    ports:
+      - "3080:3080"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped

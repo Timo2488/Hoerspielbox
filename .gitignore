@@ -1,0 +1,32 @@
+# Laufzeitdaten und Konfiguration
+/data/
+.env
+.env.*
+!.env.example
+
+# Zugangsdaten
+*.key
+*.pem
+*.p12
+*.pfx
+*credentials*
+*secret*
+
+# Node.js
+node_modules/
+npm-debug.log*
+
+# Betriebssystem
+.DS_Store
+Thumbs.db
+
+# Temporäre Dateien
+*.tmp
+*.log
+
+# Backups
+*.bak
+*.backup
+
+# Release-Archive
+*.zip

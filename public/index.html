@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="de" data-debug="__DEBUG__" data-refresh-minutes="__REFRESH_MINUTES__">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>__BOX_TITLE__</title>
+  <style>
+    :root {
+      font-family: system-ui, sans-serif;
+      color: #f4e8d6;
+      background: #282315;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
+    html { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    /* Native Touch-Trägheit statt eigener JS-Scrollsteuerung. */
+
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 1300px;
+      margin: auto;
+      padding: 10px 14px 22px;
+    }
+
+    h1 {
+      font-size: clamp(21px, 3vw, 29px);
+      margin: 0 0 12px;
+    }
+
+    h2 {
+      font-size: clamp(18px, 2.4vw, 23px);
+      margin: 14px 0 10px;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      border: 0;
+    }
+
+    button:focus-visible { outline: 4px solid #8ed3ff; }
+
+    /* Die Bibliothek verwendet ein flexibles Raster. */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+
+    .book {
+      width: 100%;
+      min-width: 0;
+      background: transparent;
+      border-radius: 19px;
+      /* Platz für den Fortschrittsring, ohne die Cover zu verkleinern. */
+      padding: 4px;
+      transition: transform 120ms ease;
+    }
+
+    .cover {
+      display: block;
+      position: relative;
+      width: 100%;
+      padding: 0;
+      background: transparent;
+      border-radius: 13px;
+      overflow: hidden;
+      touch-action: pan-x pan-y;
+      -webkit-touch-callout: none;
+      user-select: none;
+      /* Keine Übergangsanimation auf den Coverbildern. */
+    }
+
+    /* Einheitliches Touchfeedback wie beim Mondbutton. */
+    .cover, .restart, .flow-restart { -webkit-tap-highlight-color: transparent; }
+    .cover { transition: transform 120ms ease, background-color 120ms ease; }
+    /* Cover und Fortschrittsring reagieren als gemeinsame Karte auf das Drücken. */
+    .book.cover-pressed { transform: scale(.92); }
+    .cover:active { background-color: rgba(61,49,35,.35); }
+    .cover:focus:not(:focus-visible), .restart:focus:not(:focus-visible) { outline: none; }
+
+    /* Fokus nur bei laufender Wiedergabe; pausierte Cover bleiben normal hell. */
+    body.playback-focus .book:not(.active) .cover img { filter: brightness(.60); }
+    body.playback-focus.night-mode .book:not(.active) .cover img { filter: brightness(.30); }
+    .cover img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      background: #4d4433;
+    }
+
+    .book-inner {
+      background: transparent;
+      border-radius: 15px;
+      padding: 0;
+    }
+
+    /* Fortschritt: dunkler Rest, goldener bereits gehörter Anteil. */
+    .book.active {
+      --track-progress: 0%;
+      background: conic-gradient(
+        #eeb357 0% var(--track-progress),
+        #64563f var(--track-progress) 100%
+      );
+    }
+
+    .book.paused {
+      background: conic-gradient(
+        #a18a63 0% var(--track-progress),
+        #494136 var(--track-progress) 100%
+      );
+    }
+
+    /* Favoriten bleiben immer in genau einer horizontalen Reihe. */
+    #favorites-section {
+      margin-bottom: 30px;
+    }
+
+    #favorites-section[hidden] { display: none; }
+
+    #favorites {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 194px;
+      grid-template-columns: none;
+      gap: 14px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 5px 5px 12px;
+      scroll-snap-type: x proximity;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      touch-action: pan-x pan-y;
+    }
+
+    #favorites::-webkit-scrollbar { display: none; }
+    #favorites .book { scroll-snap-align: start; }
+
+    /* Status und Fehlerhinweise: oben mittig, ohne die Cover zu verschieben. */
+    #message,
+    #error-toast {
+      margin: 0;
+      position: fixed;
+      z-index: 1000;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100% - 32px);
+      box-sizing: border-box;
+      padding: 12px 18px;
+      border: 1px solid rgba(255, 205, 130, 0.75);
+      border-radius: 12px;
+      background: rgba(35, 25, 19, 0.9);
+      color: #ffe5ad;
+      font-size: 14px;
+      line-height: 1.4;
+      text-align: center;
+      overflow-wrap: anywhere;
+      pointer-events: none;
+    }
+
+    #message[hidden],
+    #error-toast[hidden],
+    #error-toast:not([hidden]) + #message { display: none; }
+
+    .version {
+      margin: 22px 0 0;
+      text-align: center;
+      font-size: 12px;
+      color: #a99a82;
+      letter-spacing: 0.04em;
+      user-select: none;
+    }
+
+    audio { display: none; }
+
+    @media (max-width: 900px) {
+      #favorites { grid-auto-columns: 170px; }
+      #favorites-section { margin-bottom: 24px; }
+    }
+
+    @media (max-width: 650px) {
+      .grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      .book { padding: 3px; }
+      .book-inner { padding: 2px; }
+      #favorites { grid-auto-columns: 150px; gap: 8px; }
+    }
+
+    @media (max-width: 380px) {
+      .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      #favorites { grid-auto-columns: 135px; }
+    }
+
+    /* Kopfbereich und Gute Nacht Modus. */
+    .topbar { position: relative; min-height: 49px; display: flex; align-items: flex-start; justify-content: center; padding: 0 56px; }
+    .topbar h1 { text-align: center; margin: 0 0 12px; }
+    /* Der Mondbutton bleibt beim Scrollen erreichbar und liegt unter dem Dialog. */
+    /* SleepGlow: schwarzer Pixel-Overlay, ohne Eingriff in Androids Helligkeit. */
+    #sleep-shade {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #sleep-shade.sleep-blackout {
+      pointer-events: auto;
+      touch-action: manipulation;
+    }
+    #sleep-shade .sleep-mark {
+      display: none; position: absolute; inset: 0; align-items: center; justify-content: center;
+      color: rgba(226, 188, 115, .24); font-size: clamp(46px, 8vw, 82px);
+      letter-spacing: 3px; user-select: none; pointer-events: none;
+    }
+    #sleep-shade.sleep-blackout .sleep-mark { display: flex; }
+    .sleep-times button:disabled { opacity: .38; cursor: not-allowed; }
+    .sleep-open { position: fixed; z-index: 850; right: 16px; top: 16px; min-width: 46px; height: 42px; border-radius: 12px; background: #15130f; color: #ffe5ad; border: 2px solid #8b7351; font-size: 22px; }
+    .sleep-open { -webkit-tap-highlight-color: transparent; transition: transform 120ms ease, background-color 120ms ease; touch-action: manipulation; }
+    .sleep-open:active { transform: scale(.92); background-color: #3d3123; }
+    .sleep-open:focus:not(:focus-visible) { outline: none; }
+    /* CoverFlow: drei ruhige, gegenlaeufige Laufbaender. */
+    #cover-screensaver[hidden] { display: none; }
+    #cover-screensaver { position: fixed; inset: 0; z-index: 700; overflow: hidden; background: #282315; touch-action: pan-y; }
+    html.coverflow-mode { overflow: hidden; }
+    body.coverflow-mode { overflow: hidden; }
+    /* Bibliothek bleibt im DOM, ist aber weder sichtbar noch scrollbar. */
+    body.coverflow-mode main > section { display: none !important; }
+    body.coverflow-mode main > .topbar h1 { visibility: hidden; }
+    body.coverflow-mode main > footer.version { visibility: hidden; }
+    body.coverflow-mode .sleep-open { z-index: 850; }
+    .saver-rows { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 14px 0 8px; pointer-events: auto; }
+    .saver-row { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+    .saver-track { display: flex; width: max-content; gap: 0; will-change: transform; }
+    .saver-set { display: flex; gap: 6px; padding-right: 6px; flex: none; }
+    .saver-tile { position: relative; flex: none; touch-action: pan-y; padding: 4px; border-radius: 14px; background: transparent; --track-progress: 0%; }
+    .saver-tile.flow-active { background: conic-gradient(#eeb357 0% var(--track-progress), #64563f var(--track-progress) 100%); }
+    .saver-tile.flow-active.flow-paused { background: conic-gradient(#a18a63 0% var(--track-progress), #494136 var(--track-progress) 100%); }
+    .saver-row.flow-locked { touch-action: none; }
+    .flow-restart { position: absolute; z-index: 2; bottom: 10px; left: 10px; width: 36px; height: 36px; display: grid; place-items: center; border: 2px solid rgba(255,229,173,.85); border-radius: 12px; background: rgba(25,20,15,.88); color: #ffe5ad; font-size: 23px; line-height: 1; pointer-events: none; }
+    .flow-restart[hidden] { display: none; }
+    .saver-tile.flow-active img { opacity: 1; }
+    body.playback-focus .saver-tile:not(.flow-active) img { filter: brightness(.60); }
+    .saver-set img { height: min(calc((100vh - 110px) / 3), 200px); height: min(calc((100dvh - 110px) / 3), 200px); width: min(calc((100vh - 110px) / 3), 200px); width: min(calc((100dvh - 110px) / 3), 200px); object-fit: cover; border-radius: 10px; opacity: 1; transition: opacity 200ms ease; box-shadow: 0 3px 14px #0008; }
+    .sleep-open.timer-active { border-color: #eeb357; font-size: 13px; min-width: 76px; right: 16px; }
+    .sleep-dialog { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 18px; }
+    .sleep-dialog[hidden] { display: none; }
+    .sleep-panel { width: min(100%, 420px); max-height: 90%; overflow: auto; border-radius: 18px; background: #30291e; border: 2px solid #a18a63; padding: 18px; color: #f4e8d6; }
+    .sleep-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+    .sleep-heading h2 { margin: 0; }
+    .sleep-heading button { background: #17130e; color: #ffe5ad; border-radius: 10px; min-width: 44px; min-height: 44px; }
+    .sleep-panel p { font-size: 14px; }
+    .sleep-times { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+    .sleep-times button, .sleep-secondary { min-height: 50px; border-radius: 12px; background: #17130e; color: #ffe5ad; border: 2px solid #806c4d; font-weight: 700; }
+    .sleep-times button:active, .sleep-secondary:active { background: #50402a; }
+    .sleep-secondary { width: 100%; margin-top: 10px; }
+    .sleep-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+    .sleep-actions .sleep-secondary { margin-top: 0; padding: 8px; }
+    .sleep-hint { color: #c7b99f; line-height: 1.4; }
+    #sleep-status { color: #ffe5ad; font-weight: 700; }
+
+    /* V1.13 Alpha 8: Sternenhimmel im jeweiligen Ansichtscontainer, unter den Covern. */
+    #night-stars {
+      position: fixed; inset: 0; z-index: 0;
+      overflow: hidden; pointer-events: none; visibility: hidden;
+    }
+    body.night-mode #night-stars { visibility: visible; }
+    /* Sternen-Screensaver: ein und dieselbe Sternenebene fuer beide Ansichten. */
+    body #night-stars.star-fullscreen {
+      position: fixed; inset: 0; z-index: 1800; visibility: visible;
+      background: #0b0b10; pointer-events: auto; touch-action: manipulation;
+      animation: star-screen-reveal 2.5s ease-out both;
+    }
+    /* Nur der Hintergrund wird eingeblendet. Die Sterne selbst behalten ihre Helligkeit. */
+    @keyframes star-screen-reveal { from { background-color: rgba(11,11,16,0); } to { background-color: #0b0b10; } }
+    body #night-stars.star-fullscreen.star-established { animation: none; opacity: 1; }
+
+    #night-stars .night-star {
+      position: absolute; display: block;
+      width: var(--star-size); height: var(--star-size);
+      border-radius: 50%; background: #ffe5ad;
+      box-shadow: 0 0 5px 1px rgba(255,205,116,var(--star-glow));
+      opacity: var(--star-min-opacity);
+      animation: night-twinkle var(--star-duration) ease-in-out var(--star-delay) infinite alternate;
+    }
+    /* Einzelne Sternschnuppe, nur transform/opacity werden animiert. */
+    #night-stars .night-shooting-star {
+      position: absolute; display: block; width: 5px; height: 5px;
+      border-radius: 50%; background: #fff6d6; pointer-events: none;
+      box-shadow: 0 0 8px 2px rgba(255,225,155,.9);
+      opacity: 0; z-index: 2; will-change: transform, opacity;
+      animation: night-shoot var(--shoot-duration) linear 1 forwards;
+    }
+    #night-stars .night-shooting-star::before {
+      content: ''; position: absolute; right: 2px; top: 50%;
+      width: 65px; height: 2px; transform-origin: right center;
+      transform: translateY(-50%) rotate(var(--shoot-angle));
+      background: linear-gradient(to left, rgba(255,231,176,.85), transparent);
+    }
+    @keyframes night-shoot {
+      0% { transform: translate(0,0) scale(var(--shoot-size)); opacity: 0; }
+      12% { opacity: 1; }
+      75% { opacity: 1; }
+      100% { transform: translate(var(--shoot-x),var(--shoot-y)) scale(var(--shoot-size)); opacity: 0; }
+    }
+    @keyframes night-twinkle {
+      from { opacity: var(--star-min-opacity); }
+      to { opacity: var(--star-opacity); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #night-stars .night-star { animation: none; opacity: var(--star-opacity); }
+      #night-stars .night-shooting-star { animation: none; display: none; }
+    }
+    html.night-mode { background: #0b0b10; }
+    body.night-mode { background: #0b0b10; color: #b7b1b0; }
+    body.night-mode #cover-screensaver { background: #0b0b10; }
+    body.coverflow-mode #cover-screensaver .saver-rows { z-index: 1; }
+    body.night-mode .book, body.night-mode .book-inner { background-color: transparent; }
+    body.night-mode .book.active { background: conic-gradient(#877454 0% var(--track-progress),#302d32 var(--track-progress) 100%); }
+    body.night-mode .book.paused { background: conic-gradient(#605748 0% var(--track-progress),#28262b var(--track-progress) 100%); }
+    body.night-mode .cover img { filter: brightness(.48); }
+    body.night-mode .saver-tile img { filter: brightness(.48); }
+    body.night-mode.playback-focus .saver-tile:not(.flow-active) img { filter: brightness(.30); }
+    body.night-mode .sleep-open { background: #12121a; }
+    @media (max-width: 650px) { .topbar { padding: 0 50px; } .topbar h1 { font-size: 19px; } .sleep-open.timer-active { font-size: 12px; min-width: 64px; } }
+
+    /* Favoritenstern und Neustart auf dem Cover. */
+    .cover-wrap { position: relative; }
+
+    /* Stern und Neustart verwenden exakt dieselbe Gestaltung. */
+    .favorite-star,
+    .restart {
+      position: absolute;
+      z-index: 3;
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      border-radius: 13px;
+      background: rgba(25, 20, 15, 0.88);
+      color: #ffe5ad;
+      border: 2px solid rgba(255, 229, 173, 0.85);
+      font-size: 25px;
+      line-height: 1;
+      box-shadow: none;
+    }
+
+    .favorite-star {
+      top: 9px;
+      right: 9px;
+      pointer-events: none;
+    }
+
+    .restart {
+      left: 9px;
+      bottom: 9px;
+    }
+
+    .favorite-star[hidden],
+    .restart[hidden] { display: none; }
+
+    .restart, .flow-restart { transition: transform 120ms ease, background-color 120ms ease; touch-action: manipulation; }
+    .restart:active, .flow-restart.flow-pressed { transform: scale(.92); background-color: #3d3123; }
+    .saver-tile { transition: transform 120ms ease, background-color 120ms ease; }
+    .saver-tile.flow-pressed { transform: scale(.92); background-color: rgba(61,49,35,.35); }
+    /* Die Neustart-Touchfläche wird in CoverFlow über die Reihen-Geste erkannt. */
+
+    @media (max-width: 650px) {
+      .favorite-star,
+      .restart {
+        width: 36px;
+        height: 36px;
+        font-size: 21px;
+      }
+      .favorite-star { top: 5px; right: 5px; }
+      .restart { bottom: 5px; left: 5px; }
+    }
+
+    /* Während des Ladens bleibt der Ring dezent sichtbar. */
+    .book.loading {
+      background: #ffe4ad;
+    }
+
+  </style>
+</head>
+<body>
+  <div id="night-stars" aria-hidden="true"></div>
+  <main>
+    <header class="topbar">
+      <h1>🌈 __BOX_TITLE__</h1>
+      <button id="sleep-open" class="sleep-open" type="button" aria-label="Gute Nacht Einstellungen öffnen">🌙</button>
+    </header>
+    <div id="sleep-dialog" class="sleep-dialog" hidden>
+      <div class="sleep-panel" role="dialog" aria-modal="true" aria-labelledby="sleep-title">
+        <div class="sleep-heading"><h2 id="sleep-title">🌙 __SLEEP_TITLE__</h2><button id="sleep-close" type="button" aria-label="Schließen">✕</button></div>
+        <p>Wie lange soll das Hörspiel noch laufen?</p>
+        <div class="sleep-times">
+          <button type="button" data-sleep-minutes="15">15 Min.</button>
+          <button type="button" data-sleep-minutes="30">30 Min.</button>
+          <button type="button" data-sleep-minutes="45">45 Min.</button>
+          <button type="button" id="sleep-until-end">Hörspielende</button>
+        </div>
+        <p id="sleep-status">Kein Einschlaftimer aktiv.</p>
+        <button id="sleep-cancel" type="button" class="sleep-secondary">Timer ausschalten</button>
+        <div class="sleep-actions">
+          <button id="sleep-night" type="button" class="sleep-secondary" aria-pressed="false">Nachtmodus einschalten</button>
+          <button id="sleep-display-off" type="button" class="sleep-secondary">Display ausschalten</button>
+        </div>
+        <button id="saver-start" type="button" class="sleep-secondary">🎨 CoverFlow öffnen</button>
+        <p class="sleep-hint">In den letzten fünf Minuten wird die Lautstärke wie gewohnt sanft reduziert. Nach 30 Sekunden Ruhe erscheint der Sternenhimmel.</p>
+      </div>
+    </div>
+    <section id="favorites-section" hidden>
+      <h2>⭐ Meine Lieblinge</h2>
+      <div id="favorites" class="grid"></div>
+    </section>
+
+    <section>
+      <h2>📚 Alle Hörspiele</h2>
+      <div id="grid" class="grid"></div>
+    </section>
+
+    <div id="cover-screensaver" hidden aria-label="CoverFlow"><div class="saver-rows"></div></div>
+    <div id="error-toast" role="alert" hidden></div>
+    <p id="message" role="status" hidden></p>
+    <footer class="version" aria-label="Version und Copyright">Hörspielbox v__APP_VERSION__ · © 2026 Timo Heinsohn</footer>
+    <audio id="audio" preload="metadata"></audio>
+  </main>
+  <!-- Ausserhalb von main: Die Abdunklung muss oberhalb des Vollbild-Sternenhimmels liegen. -->
+  <div id="sleep-shade" aria-label="Bildschirm zum Aufwecken berühren"><span class="sleep-mark" aria-hidden="true">☾ zZz</span></div>
+
+  <script src="/app.js?v=__APP_VERSION__" defer></script>
+</body>
+</html>
