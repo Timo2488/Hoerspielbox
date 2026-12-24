@@ -12,7 +12,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "sharp": "^0.34.0"
+    "sharp": "^0.35.5"
   },
   "license": "SEE LICENSE IN LICENSE"
 }
