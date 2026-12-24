@@ -1,0 +1,95 @@
+name: Docker Image veröffentlichen
+
+on:
+  release:
+    types: [published]
+
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Vorhandener Release-Tag, z. B. v1.16.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: timo2488/hoerspielbox
+
+jobs:
+  publish:
+    name: Hörspielbox bauen und veröffentlichen
+    runs-on: ubuntu-latest
+
+    if: github.event_name == 'workflow_dispatch' || github.event.release.prerelease == false
+
+    steps:
+      - name: Version prüfen
+        id: version
+        env:
+          TAG: ${{ inputs.version || github.event.release.tag_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Ungültige Versionsnummer: $TAG"
+            exit 1
+          fi
+
+          LATEST=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+
+          if [[ "$TAG" != "$LATEST" ]]; then
+            echo "Nur das aktuelle stabile Release darf latest aktualisieren."
+            exit 1
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Quellcode herunterladen
+        uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ steps.version.outputs.tag }}
+          persist-credentials: false
+
+      - name: Docker-Image erstellen
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          docker build \
+            --platform linux/amd64 \
+            --label "org.opencontainers.image.title=Hoerspielbox" \
+            --label "org.opencontainers.image.description=Kinderfreundlicher Audiobookshelf Webplayer" \
+            --label "org.opencontainers.image.source=https://github.com/Timo2488/Hoerspielbox" \
+            --label "org.opencontainers.image.url=https://github.com/Timo2488/Hoerspielbox" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            --tag "$REGISTRY/$IMAGE_NAME:$VERSION" \
+            --tag "$REGISTRY/$IMAGE_NAME:latest" \
+            .
+
+      - name: Bei GitHub Container Registry anmelden
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login "$REGISTRY" \
+            --username "$GITHUB_ACTOR" \
+            --password-stdin
+
+      - name: Docker-Image veröffentlichen
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          docker push "$REGISTRY/$IMAGE_NAME:$VERSION"
+          docker push "$REGISTRY/$IMAGE_NAME:latest"
+
+      - name: Zusammenfassung
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          echo "## Hörspielbox erfolgreich veröffentlicht" >> "$GITHUB_STEP_SUMMARY"
+          echo "Version: $VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "Image: $REGISTRY/$IMAGE_NAME:$VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "Image: $REGISTRY/$IMAGE_NAME:latest" >> "$GITHUB_STEP_SUMMARY"
