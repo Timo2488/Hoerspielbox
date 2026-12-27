@@ -9,7 +9,10 @@ DATA_DIR="${DATA_DIR:-/data}"
 
 case "$PUID$PGID" in
   ''|*[!0-9]*)
-    echo "PUID und PGID müssen Zahlen sein (aktuell: PUID=$PUID, PGID=$PGID)" >&2
+    case "${UI_LANGUAGE:-de}" in
+      [eE][nN]) echo "PUID and PGID must be numbers (currently: PUID=$PUID, PGID=$PGID)" >&2 ;;
+      *) echo "PUID und PGID müssen Zahlen sein (aktuell: PUID=$PUID, PGID=$PGID)" >&2 ;;
+    esac
     exit 1
     ;;
 esac

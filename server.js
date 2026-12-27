@@ -8,9 +8,16 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { spawn } from 'node:child_process';
+import { TEXTS } from './texts.js';
 
 // package.json ist die einzige Versionsquelle, auch für Audiobookshelf und das Frontend.
 const APP_VERSION = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
+// Sprache der Oberfläche und des Docker-Logs. Nicht LANGUAGE, weil Linux-Systeme das selbst belegen.
+const languageSetting = (process.env.UI_LANGUAGE || '').trim().toLowerCase();
+const UI_LANGUAGE = Object.hasOwn(TEXTS, languageSetting) ? languageSetting : 'de';
+const texts = TEXTS[UI_LANGUAGE];
+const msg = (key, values = {}) => texts.server[key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+if (languageSetting && languageSetting !== UI_LANGUAGE) console.warn(msg('invalidValue', {name: 'UI_LANGUAGE', fallback: UI_LANGUAGE}));
 const PORT = Number(process.env.PORT || 3080);
 const BASE = (process.env.ABS_URL || '').replace(/\/$/, '');
 const KEY = process.env.ABS_API_KEY || '';
@@ -21,7 +28,7 @@ const starNumber = (name, fallback, min, max) => {
   if (raw === undefined || raw.trim() === '') return fallback;
   const value = Number(raw);
   if (!Number.isInteger(value) || value < min || value > max) {
-    console.warn(`${name}: Ungueltiger Wert, verwende ${fallback}`);
+    console.warn(msg('invalidValue', {name, fallback}));
     return fallback;
   }
   return value;
@@ -31,7 +38,7 @@ const starDecimal = (name, fallback, min, max) => {
   if (raw === undefined || raw.trim() === '') return fallback;
   const value = Number(raw);
   if (!Number.isFinite(value) || value < min || value > max) {
-    console.warn(`${name}: Ungueltiger Wert, verwende ${fallback}`);
+    console.warn(msg('invalidValue', {name, fallback}));
     return fallback;
   }
   return value;
@@ -41,7 +48,7 @@ const starBoolean = (name, fallback) => {
   if (!raw) return fallback;
   if (['true', '1', 'yes', 'on'].includes(raw)) return true;
   if (['false', '0', 'no', 'off'].includes(raw)) return false;
-  console.warn(`${name}: Ungueltiger Wert, verwende ${fallback}`);
+  console.warn(msg('invalidValue', {name, fallback}));
   return fallback;
 };
 const DEBUG = starBoolean('DEBUG', false);
@@ -51,15 +58,17 @@ const REFRESH_MINUTES = starNumber('REFRESH_MINUTES', 5, 0, 1440);
 const LOUDNESS = starBoolean('LOUDNESS', false);
 const LOUDNESS_TARGET = starDecimal('LOUDNESS_TARGET', -23, -40, -10);
 const CHILD_NAME = process.env.CHILD_NAME?.trim();
-const escapeHtmlText = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-// „Timo’s“ und „Alex’s“, Namen auf s oder ß bleiben unverändert („Johannes“).
-const possessive = name => /[sß]$/i.test(name) ? name : `${name}’s`;
+const escapeHtmlText = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const pageText = {
-  __BOX_TITLE__: escapeHtmlText(CHILD_NAME ? `${possessive(CHILD_NAME)} Hörspielbox!` : '(M)eine Hörspielbox!'),
-  __SLEEP_TITLE__: escapeHtmlText(CHILD_NAME ? `Gute Nacht, ${CHILD_NAME}!` : 'Gute Nacht!'),
+  __BOX_TITLE__: escapeHtmlText(texts.boxTitle(CHILD_NAME)),
+  __SLEEP_TITLE__: escapeHtmlText(texts.sleepTitle(CHILD_NAME)),
   __APP_VERSION__: APP_VERSION,
   __DEBUG__: String(DEBUG),
-  __REFRESH_MINUTES__: String(REFRESH_MINUTES)
+  __REFRESH_MINUTES__: String(REFRESH_MINUTES),
+  __LANGUAGE__: UI_LANGUAGE,
+  // Als JSON-Datenblock in der Seite, daher darf kein „<“ darin vorkommen.
+  __CLIENT_TEXTS__: JSON.stringify(texts.client).replaceAll('<', '\\u003c'),
+  ...Object.fromEntries(Object.entries(texts.page).map(([key, text]) => [`__${key}__`, escapeHtmlText(text)]))
 };
 const debug = (event, fields = {}) => { if (DEBUG) console.log(JSON.stringify({time: new Date().toISOString(), level: 'DEBUG', event, ...fields})); };
 const clientEvents = new Set('startup online offline load-start load-ok load-error play-request play-response play-error audio-error audio-play audio-waiting audio-stalled audio-metadata audio-ended resume-error track-change sync-error sleep-start sleep-stop sleep-end stars-show stars-hide'.split(' '));
@@ -138,11 +147,11 @@ async function getOptimizedCover(id, version) {
   const job = (async () => {
     debug("cover-refresh", {id});
     const response = await upstream(`/api/items/${encodeURIComponent(id)}/cover`);
-    if (!response.ok) throw new Error(`Cover nicht verfügbar: HTTP ${response.status}`);
+    if (!response.ok) throw new Error(msg('coverUnavailable', {status: response.status}));
     const length = Number(response.headers.get('content-length') || 0);
-    if (length > 12 * 1024 * 1024) throw new Error('Coverdatei zu groß');
+    if (length > 12 * 1024 * 1024) throw new Error(msg('coverTooLarge'));
     const bytes = Buffer.from(await response.arrayBuffer());
-    if (bytes.length > 12 * 1024 * 1024) throw new Error('Coverdatei zu groß');
+    if (bytes.length > 12 * 1024 * 1024) throw new Error(msg('coverTooLarge'));
     const output = await sharp(bytes, { limitInputPixels: 40_000_000 })
       .rotate()
       .resize(240, 240, { fit: 'cover', position: 'centre', withoutEnlargement: false })
@@ -165,7 +174,7 @@ try {
   favorites = JSON.parse(await fs.readFile(favoritesFile, 'utf8'));
   if (!Array.isArray(favorites)) favorites = [];
 } catch (error) {
-  if (error.code !== 'ENOENT') console.error('Favoriten konnten nicht geladen werden:', error);
+  if (error.code !== 'ENOENT') console.error(msg('favoritesLoadFailed'), error);
 }
 const saveJson = async (file, data) => {
   await fs.mkdir(DATA_DIR, { recursive: true });
@@ -179,14 +188,14 @@ const saveFavorites = () => saveJson(favoritesFile, favorites);
 let favoritesQueue = Promise.resolve();
 const sameOrigin = req => { const origin=req.headers.origin; if(!origin)return true; try { return new URL(origin).host===req.headers.host; }catch{return false;} };
 
-if (!BASE || !KEY) { console.error('ABS_URL und ABS_API_KEY fehlen'); process.exit(1); }
+if (!BASE || !KEY) { console.error(msg('missingConfig')); process.exit(1); }
 const root = path.resolve('public');
 const sessions = new Map();
 const idOk = s => /^[a-zA-Z0-9_-]{1,120}$/.test(s);
 const json = (res, status, data) => { res.writeHead(status, {'content-type':'application/json; charset=utf-8','cache-control':'no-store'}); res.end(JSON.stringify(data)); };
 const upstream = async (url, opts={}) => {
   const u = new URL(url, BASE);
-  if (u.origin !== new URL(BASE).origin) throw Error('Ungültiger Upstream');
+  if (u.origin !== new URL(BASE).origin) throw Error(msg('invalidUpstream'));
   const started = Date.now();
   const kind = u.pathname.includes('/cover') ? 'cover' : u.pathname.endsWith('/play') ? 'play' : u.pathname.includes('/sync') || u.pathname.includes('/progress') ? 'sync' : u.pathname.includes('/libraries') ? 'library' : 'media';
   const signal = opts.signal ?? AbortSignal.timeout(30000);
@@ -208,7 +217,7 @@ const api = async (url, opts) => {
   return r.json();
 };
 const body = async req => {
-  let data=''; for await (const c of req) { data+=c; if(data.length>10000) throw Error('Anfrage zu groß'); }
+  let data=''; for await (const c of req) { data+=c; if(data.length>10000) throw Error(msg('requestTooLarge')); }
   return JSON.parse(data || '{}');
 };
 const serveStream = async (res, url, range) => {
@@ -231,7 +240,7 @@ const serveStream = async (res, url, range) => {
     clearTimeout(headerTimer);
     if (!r.ok && r.status !== 206) {
       await r.body?.cancel();
-      if (!res.destroyed) json(res, r.status, { error: 'Audiodatei nicht verfügbar' });
+      if (!res.destroyed) json(res, r.status, { error: msg('audioUnavailable') });
       return;
     }
     if (res.destroyed) {
@@ -275,7 +284,7 @@ if (LOUDNESS) {
     const stored = JSON.parse(await fs.readFile(loudnessFile, 'utf8'));
     if (stored && typeof stored === 'object' && !Array.isArray(stored)) loudness = stored;
   } catch (error) {
-    if (error.code !== 'ENOENT') console.error('Lautstärkewerte konnten nicht geladen werden:', error.message);
+    if (error.code !== 'ENOENT') console.error(msg('loudnessLoadFailed'), error.message);
   }
 }
 const loudnessQueue = new Map();
@@ -306,16 +315,16 @@ async function measureQueuedLoudness() {
         loudness[id] = { key, lufs };
         loudnessFailed.delete(id);
         await saveJson(loudnessFile, loudness);
-        console.log(`Lautstärke ${id}: ${lufs.toFixed(1)} LUFS, noch ${loudnessQueue.size - 1} offen`);
+        console.log(msg('loudnessResult', {id, lufs: lufs.toFixed(1), remaining: loudnessQueue.size - 1}));
       } catch (error) {
         if (error.code === 'ENOENT' && error.syscall?.startsWith('spawn')) {
           loudnessAvailable = false;
-          console.error('Lautstärkeausgleich nicht möglich: ffmpeg fehlt');
+          console.error(msg('ffmpegMissing'));
         } else {
           // Ist Audiobookshelf selbst weg, später mit allen Hörspielen neu beginnen.
           if (!await api('/api/libraries').then(() => true, () => false)) { loudnessQueue.clear(); return; }
           loudnessFailed.set(id, { key, at: Date.now() });
-          console.warn(`Lautstärke ${id}: Messung fehlgeschlagen:`, error.message);
+          console.warn(msg('loudnessFailed', {id}), error.message);
         }
       }
       // Eine zwischenzeitlich geänderte Datei bleibt für die nächste Messung vorgemerkt.
@@ -327,7 +336,7 @@ async function measureBook(id) {
   const item = await api(`/api/items/${encodeURIComponent(id)}?expanded=1`);
   const tracks = item.media?.tracks?.length ? item.media.tracks :
     (item.media?.audioFiles || []).map(file => ({ duration: file.duration, contentUrl: `/api/items/${encodeURIComponent(id)}/file/${encodeURIComponent(file.ino)}` }));
-  if (!tracks.length) throw Error('Keine Audiospuren gefunden');
+  if (!tracks.length) throw Error(msg('noTracks'));
   // ffmpeg liest über die eigene Audioroute, damit der API-Schlüssel nicht in der Prozessliste steht.
   const token = `measure-${crypto.randomBytes(16).toString('hex')}`;
   sessions.set(token, { tracks, libraryItemId: id, created: Date.now() });
@@ -341,7 +350,7 @@ async function measureBook(id) {
       energy += duration * 10 ** (lufs / 10);
       total += duration;
     }
-    if (!total) throw Error('Nur Stille gefunden');
+    if (!total) throw Error(msg('onlySilence'));
     return Math.round(100 * Math.log10(energy / total)) / 10;
   } finally { sessions.delete(token); }
 }
@@ -359,7 +368,7 @@ function measureTrack(url) {
       loudnessProcess = null;
       const summary = output.slice(output.lastIndexOf('Integrated loudness:'));
       const match = summary.match(/^Integrated loudness:\s+I:\s+(-?(?:[\d.]+|inf)) LUFS/);
-      if (code !== 0 || !match) return reject(Error(`ffmpeg endete mit Code ${code}`));
+      if (code !== 0 || !match) return reject(Error(msg('ffmpegFailed', {code})));
       resolve(match[1] === '-inf' ? -70 : Number(match[1]));
     });
   });
@@ -374,13 +383,13 @@ const handler = async (req,res) => {
   const u = new URL(req.url, 'http://localhost');
   const p = u.pathname;
   if(req.method==='POST' && p==='/api/debug') {
-    if (!DEBUG) return json(res,404,{error:'Nicht gefunden'});
-    if (!sameOrigin(req) || req.headers['content-type'] !== 'application/json') return json(res,403,{error:'Ungültige Anfrage'});
+    if (!DEBUG) return json(res,404,{error:msg('notFound')});
+    if (!sameOrigin(req) || req.headers['content-type'] !== 'application/json') return json(res,403,{error:msg('invalidRequest')});
     const now = Date.now();
     if (now-debugWindow >= 60000) { debugWindow=now; debugCount=0; }
     if (++debugCount > 120) return json(res,429,{error:'Limit'});
     const data = await body(req);
-    if (!Array.isArray(data.events) || data.events.length > 20) return json(res,400,{error:'Ungültige Ereignisse'});
+    if (!Array.isArray(data.events) || data.events.length > 20) return json(res,400,{error:msg('invalidEvents')});
     for (const e of data.events) {
       if (!e || !clientEvents.has(e.event)) continue;
       const fields = {};
@@ -392,9 +401,9 @@ const handler = async (req,res) => {
   if(req.method==='GET' && p==='/api/favorites') return json(res,200,{favorites});
   // Favoriten direkt per langem Druck ändern, ohne Adminoberfläche.
   if (req.method === 'POST' && p === '/api/favorites/toggle') {
-    if (!sameOrigin(req)) return json(res, 403, {error: 'Ungültige Herkunft'});
+    if (!sameOrigin(req)) return json(res, 403, {error: msg('origin')});
     const data = await body(req);
-    if (!idOk(data.id)) return json(res, 400, {error: 'Ungültige Hörspiel-ID'});
+    if (!idOk(data.id)) return json(res, 400, {error: msg('storyId')});
     const result = favoritesQueue.then(async () => {
       const previous = [...favorites];
       const exists = favorites.includes(data.id);
@@ -402,7 +411,7 @@ const handler = async (req,res) => {
       try { await saveFavorites(); }
       catch (error) {
         favorites = previous;
-        console.error('Favoriten konnten nicht gespeichert werden. Bitte Schreibrechte auf /data prüfen:', error);
+        console.error(msg('favoritesSaveFailed'), error);
         throw error;
       }
       return {favorites: [...favorites], favorite: !exists};
@@ -420,7 +429,7 @@ const handler = async (req,res) => {
         const data=await api(`/api/libraries/${encodeURIComponent(lib.id)}/items?limit=100&page=${page}&sort=media.metadata.title`);
         const results=data.results || [];
         measurable.push(...results.filter(x=>x.mediaType==='book'));
-        books.push(...results.filter(x=>x.mediaType==='book').map(x=>({id:x.id,title:x.media?.metadata?.title || x.media?.title || 'Hörspiel',cover:`/api/cover/${x.id}?v=${rememberCoverVersion(x)}`})));
+        books.push(...results.filter(x=>x.mediaType==='book').map(x=>({id:x.id,title:x.media?.metadata?.title || x.media?.title || msg('untitled'),cover:`/api/cover/${x.id}?v=${rememberCoverVersion(x)}`})));
         total=Number(data.total || 0);page++;
         if(!results.length) break;
       } while(page*100<total && page<100);
@@ -434,7 +443,7 @@ const handler = async (req,res) => {
     const id = cover[1];
     try {
       const version = u.searchParams.get('v') || 'legacy';
-      if (!/^(?:[a-f0-9]{24}|legacy)$/.test(version)) return json(res,400,{error:'Ungültige Coverversion'});
+      if (!/^(?:[a-f0-9]{24}|legacy)$/.test(version)) return json(res,400,{error:msg('invalidCoverVersion')});
       // Nur die aktuelle Version neu erzeugen, damit beliebige Versionsparameter
       // keine zusätzlichen Dateien im Datenverzeichnis anlegen.
       let data = await readCachedCover(id, version);
@@ -456,7 +465,7 @@ const handler = async (req,res) => {
       res.end(data);
     } catch (error) {
       // Bei defekten oder nicht unterstützten Bildern bleibt die alte Route nutzbar.
-      console.warn(`Cover ${id}: Optimierung fehlgeschlagen:`, error.message);
+      console.warn(msg('coverFailed', {id}), error.message);
       return await serveStream(res, `/api/items/${id}/cover`, null);
     }
     return;
@@ -473,7 +482,7 @@ const handler = async (req,res) => {
   if(req.method==='GET' && audio && idOk(audio[1])) {
     const s=sessions.get(audio[1]);
     const t=s?.tracks?.[Number(audio[2])];
-    if(!t || !t.contentUrl || !t.contentUrl.startsWith('/')) { debug('audio-track-missing'); return json(res,404,{error:'Track nicht gefunden'}); }
+    if(!t || !t.contentUrl || !t.contentUrl.startsWith('/')) { debug('audio-track-missing'); return json(res,404,{error:msg('trackNotFound')}); }
     return await serveStream(res,t.contentUrl,req.headers.range);
   }
   const sync=p.match(/^\/api\/sync\/([^/]+)$/);
@@ -503,7 +512,7 @@ const handler = async (req,res) => {
     }
     const itemId = session?.libraryItemId;
     if (!itemId || !idOk(itemId)) {
-      return json(res,404,{error:'Hörsession nicht mehr verfügbar'});
+      return json(res,404,{error:msg('sessionGone')});
     }
     const fallback = await upstream(`/api/me/progress/${encodeURIComponent(itemId)}`, {
       method: 'PATCH',
@@ -512,7 +521,7 @@ const handler = async (req,res) => {
     });
     if (!fallback.ok) {
       const detail = (await fallback.text()).slice(0, 180);
-      throw new Error(`Audiobookshelf Fortschritt HTTP ${fallback.status}: ${detail}`);
+      throw new Error(msg('progressFailed', {status: fallback.status, detail}));
     }
     await fallback.body?.cancel();
     if (!session.progressFallback) {
@@ -532,27 +541,26 @@ const handler = async (req,res) => {
   }
   if(req.method==='GET' && (p==='/' || p==='/index.html')) {
     const template=await fs.readFile(path.join(root,'index.html'),'utf8');
-    const file=template.replace(/__(?:BOX_TITLE|SLEEP_TITLE|APP_VERSION|DEBUG|REFRESH_MINUTES)__/g, placeholder => pageText[placeholder]);
+    const file=template.replace(/__[A-Z_]+__/g, placeholder => pageText[placeholder] ?? placeholder);
     res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; object-src 'none'; frame-ancestors 'none'"});res.end(file);return;
   }
-  json(res,404,{error:'Nicht gefunden'});
+  json(res,404,{error:msg('notFound')});
  } catch(e) {console.error(e);if(!res.headersSent)json(res,502,{error:e.message});else res.destroy();}
 };
 // Fehlende Schreibrechte sind eine häufige Ursache für defekte Favoriten.
 // Bereits beim Start auf einen falsch eingebundenen Datenordner hinweisen.
 fs.mkdir(DATA_DIR, { recursive: true })
   .then(() => fs.access(DATA_DIR, 2))
-  .then(() => console.log(`Datenverzeichnis ${DATA_DIR}: beschreibbar`))
+  .then(() => console.log(msg('dataWritable', {dir: DATA_DIR})))
   .catch(error => {
-    console.error(`Datenverzeichnis ${DATA_DIR}: KEINE Schreibrechte (${error.message}). ` +
-      'Bitte Eigentümer und UID/GID des Docker-Benutzers prüfen.');
+    console.error(msg('dataNotWritable', {dir: DATA_DIR, error: error.message}));
   });
 debug("startup", {version: APP_VERSION});
-const server = http.createServer(handler).listen(PORT,'0.0.0.0',()=>console.log(`Hörspielbox auf Port ${PORT}`));
+const server = http.createServer(handler).listen(PORT,'0.0.0.0',()=>console.log(msg('listening', {port: PORT})));
 // Node ignoriert SIGTERM als Prozess 1 im Container. Ohne eigenen Handler
 // wartet `docker stop` zehn Sekunden und beendet den Prozess dann hart.
 const shutdown = signal => {
-  console.log(`${signal} empfangen, Hörspielbox wird beendet`);
+  console.log(msg('shutdown', {signal}));
   server.close();
   // Laufende Audiostreams würden das Beenden sonst beliebig lange aufhalten.
   server.closeAllConnections();

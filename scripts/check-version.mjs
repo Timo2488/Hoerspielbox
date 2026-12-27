@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { TEXTS } from '../texts.js';
 
 const root = resolve(import.meta.dirname, '..');
 const read = name => readFileSync(resolve(root, name), 'utf8');
@@ -54,6 +55,13 @@ if (/clientVersion:\s*['"]/.test(read('server.js'))) {
 // Cache-Buster überprüfen
 if (/\/app\.js\?v=(?!__APP_VERSION__)/.test(read('public/index.html'))) {
   throw Error('Statischer Cache-Buster gefunden');
+}
+
+// Beide Sprachen müssen dieselben Texte enthalten
+const textKeys = texts => JSON.stringify(Object.entries(texts).flatMap(([group, value]) =>
+  typeof value === 'object' ? Object.keys(value).map(key => `${group}.${key}`) : [group]).sort());
+for (const [language, texts] of Object.entries(TEXTS)) {
+  if (textKeys(texts) !== textKeys(TEXTS.de)) throw Error(`Texte unvollständig: ${language}`);
 }
 
 console.log(`Version konsistent: ${pkg.version}`);

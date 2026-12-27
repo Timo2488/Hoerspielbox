@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de" data-debug="__DEBUG__" data-refresh-minutes="__REFRESH_MINUTES__">
+<html lang="__LANGUAGE__" data-debug="__DEBUG__" data-refresh-minutes="__REFRESH_MINUTES__">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -398,47 +398,48 @@
   <main>
     <header class="topbar">
       <h1>🌈 __BOX_TITLE__</h1>
-      <button id="sleep-open" class="sleep-open" type="button" aria-label="Gute Nacht Einstellungen öffnen">🌙</button>
+      <button id="sleep-open" class="sleep-open" type="button">🌙</button>
     </header>
     <div id="sleep-dialog" class="sleep-dialog" hidden>
       <div class="sleep-panel" role="dialog" aria-modal="true" aria-labelledby="sleep-title">
-        <div class="sleep-heading"><h2 id="sleep-title">🌙 __SLEEP_TITLE__</h2><button id="sleep-close" type="button" aria-label="Schließen">✕</button></div>
-        <p>Wie lange soll das Hörspiel noch laufen?</p>
+        <div class="sleep-heading"><h2 id="sleep-title">🌙 __SLEEP_TITLE__</h2><button id="sleep-close" type="button" aria-label="__T_CLOSE__">✕</button></div>
+        <p>__T_SLEEP_QUESTION__</p>
         <div class="sleep-times">
-          <button type="button" data-sleep-minutes="15">15 Min.</button>
-          <button type="button" data-sleep-minutes="30">30 Min.</button>
-          <button type="button" data-sleep-minutes="45">45 Min.</button>
-          <button type="button" id="sleep-until-end">Hörspielende</button>
+          <button type="button" data-sleep-minutes="15">15 __T_MINUTES__</button>
+          <button type="button" data-sleep-minutes="30">30 __T_MINUTES__</button>
+          <button type="button" data-sleep-minutes="45">45 __T_MINUTES__</button>
+          <button type="button" id="sleep-until-end"></button>
         </div>
-        <p id="sleep-status">Kein Einschlaftimer aktiv.</p>
-        <button id="sleep-cancel" type="button" class="sleep-secondary">Timer ausschalten</button>
+        <p id="sleep-status"></p>
+        <button id="sleep-cancel" type="button" class="sleep-secondary">__T_TIMER_CANCEL__</button>
         <div class="sleep-actions">
-          <button id="sleep-night" type="button" class="sleep-secondary" aria-pressed="false">Nachtmodus einschalten</button>
-          <button id="sleep-display-off" type="button" class="sleep-secondary">Display ausschalten</button>
+          <button id="sleep-night" type="button" class="sleep-secondary" aria-pressed="false"></button>
+          <button id="sleep-display-off" type="button" class="sleep-secondary">__T_DISPLAY_OFF__</button>
         </div>
-        <button id="saver-start" type="button" class="sleep-secondary">🎨 CoverFlow öffnen</button>
-        <p class="sleep-hint">In den letzten fünf Minuten wird die Lautstärke wie gewohnt sanft reduziert. Nach 30 Sekunden Ruhe erscheint der Sternenhimmel.</p>
+        <button id="saver-start" type="button" class="sleep-secondary"></button>
+        <p class="sleep-hint">__T_SLEEP_HINT__</p>
       </div>
     </div>
     <section id="favorites-section" hidden>
-      <h2>⭐ Meine Lieblinge</h2>
+      <h2>⭐ __T_FAVORITES__</h2>
       <div id="favorites" class="grid"></div>
     </section>
 
     <section>
-      <h2>📚 Alle Hörspiele</h2>
+      <h2>📚 __T_ALL_STORIES__</h2>
       <div id="grid" class="grid"></div>
     </section>
 
     <div id="cover-screensaver" hidden aria-label="CoverFlow"><div class="saver-rows"></div></div>
     <div id="error-toast" role="alert" hidden></div>
     <p id="message" role="status" hidden></p>
-    <footer class="version" aria-label="Version und Copyright">Hörspielbox v__APP_VERSION__ · © 2026 Timo Heinsohn</footer>
+    <footer class="version" aria-label="__T_VERSION_LABEL__">Hörspielbox v__APP_VERSION__ · © 2026 Timo Heinsohn</footer>
     <audio id="audio" preload="metadata"></audio>
   </main>
   <!-- Ausserhalb von main: Die Abdunklung muss oberhalb des Vollbild-Sternenhimmels liegen. -->
-  <div id="sleep-shade" aria-label="Bildschirm zum Aufwecken berühren"><span class="sleep-mark" aria-hidden="true">☾ zZz</span></div>
+  <div id="sleep-shade" aria-label="__T_WAKE__"><span class="sleep-mark" aria-hidden="true">☾ zZz</span></div>
 
+  <script type="application/json" id="texts">__CLIENT_TEXTS__</script>
   <script src="/app.js?v=__APP_VERSION__" defer></script>
 </body>
 </html>

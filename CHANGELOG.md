@@ -1,3 +1,9 @@
+## 1.17.0
+
+- Oberfläche und Docker-Logs wahlweise auf Deutsch oder Englisch über die neue optionale Variable `UI_LANGUAGE` (`de` oder `en`, Standard `de`).
+- Sicherheitsupdate der Coververarbeitung: `sharp` von 0.34.5 auf 0.35.5 (behebt gemeldete Lücken in libvips, libheif und librsvg).
+- README: Installation mit dem fertigen Docker Image beschrieben, Hinweise zu Zugriffsschutz, mehreren Geräten, Bildschirmabschaltung und ARM ergänzt.
+
 ## 1.16.0
 
 - Optionaler Lautstärkeausgleich mit `LOUDNESS=true`: Der Server misst jedes Hörspiel einmal im Hintergrund, speichert den Wert unter `/data/loudness.json` und senkt zu laute Hörspiele beim Abspielen auf `LOUDNESS_TARGET` ab. Die Audiodateien bleiben unverändert, der Einschlaftimer blendet weiterhin sanft aus.

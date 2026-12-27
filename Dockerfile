@@ -5,7 +5,7 @@ RUN apk add --no-cache su-exec ffmpeg
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
-COPY server.js docker-entrypoint.sh ./
+COPY server.js texts.js docker-entrypoint.sh ./
 COPY public ./public
 ENV NODE_ENV=production PORT=3080 DATA_DIR=/data
 EXPOSE 3080

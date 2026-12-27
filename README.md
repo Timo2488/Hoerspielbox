@@ -78,6 +78,7 @@ Die Screenshots zeigen die mitgelieferte Beispielbibliothek. Titel und Cover sin
 * Einschlaftimer mit 15, 30 oder 45 Minuten sowie Hörspielende.
 * Sanfte Lautstärkereduzierung zum Timerende (SleepFade).
 * Persönliche Ansprache über die optionale Variable `CHILD_NAME`.
+* Oberfläche auf Deutsch oder Englisch über die Variable `UI_LANGUAGE`.
 * Lokaler Covercache und optionale Diagnoseprotokolle.
 * Selbstheilend im Kioskbetrieb: automatisches Nachladen bei fehlender Verbindung, automatische Bibliotheksaktualisierung und neue Hörsession nach Audiofehlern.
 
@@ -94,7 +95,7 @@ Danach <http://localhost:3081> öffnen.
 ## Voraussetzungen
 
 * Ein erreichbarer Audiobookshelf-Server mit einer Hörspielbibliothek und einem API-Schlüssel.
-* Ein Host mit Docker, beispielsweise Unraid.
+* Ein Host mit Docker, beispielsweise Unraid. Das fertige Image gibt es für `linux/amd64`. Auf ARM-Geräten wie einem Raspberry Pi muss das Image selbst gebaut werden.
 * Ein Browser auf dem gewünschten Anzeigegerät; für den Kioskmodus kann beispielsweise Fully Kiosk Browser oder FreeKiosk Browser genutzt werden.
 * Ein persistentes Datenverzeichnis für `/data`. Ordner und Rechte legt der Container beim Start selbst an.
 
@@ -105,9 +106,40 @@ Die aktuelle Version steht zentral in `package.json`.
 * Cover antippen: Hörspiel starten oder pausieren.
 * Cover drei Sekunden gedrückt halten: Favorit hinzufügen oder entfernen (nur in der Classic-Ansicht, nicht im CoverFlow).
 * Neustartknopf auf dem aktiven Cover: Hörspiel von Anfang an starten.
-* Mondmenü: Nachtmodus, Einschlaftimer und Display abdunkeln.
+* Mondmenü: Nachtmodus, Einschlaftimer, Display abdunkeln und Wechsel zwischen Classic und CoverFlow.
+
+**Bildschirm anlassen:** Wird die Seite unsichtbar, etwa durch einen App-Wechsel oder ein ausgeschaltetes Display, pausiert das Hörspiel. Im Kioskbrowser deshalb den Bildschirm eingeschaltet lassen. Zum Einschlafen dient „Display ausschalten“ im Mondmenü: Es zeigt nur eine schwarze Fläche, das Hörspiel läuft weiter.
+
+**Mehrere Geräte:** Alle Geräte einer Hörspielbox nutzen denselben Audiobookshelf-Benutzer und teilen sich Favoriten und Hörpositionen. Sie können gleichzeitig verschiedene Hörspiele abspielen. Die Hörzeit in der Audiobookshelf-Statistik ist dann aber unvollständig, weil Audiobookshelf alle als ein Gerät zählt. Für getrennte Hörstände je Kind einen eigenen Container mit eigenem Audiobookshelf-Benutzer und eigenem Datenverzeichnis verwenden.
 
 ## Installation mit Docker Compose
+
+### Fertiges Image
+
+1. In einem leeren Ordner eine Datei `docker-compose.yml` anlegen und mindestens `ABS_URL` und `ABS_API_KEY` eintragen. `ABS_URL` muss vom Container aus erreichbar sein, `localhost` funktioniert daher nicht.
+
+   ```yaml
+   services:
+     hoerspielbox:
+       image: ghcr.io/timo2488/hoerspielbox:latest
+       container_name: hoerspielbox
+       environment:
+         ABS_URL: http://192.168.1.20:13378
+         ABS_API_KEY: hier-den-api-schluessel-eintragen
+         UI_LANGUAGE: de
+       ports:
+         - "3080:3080"
+       volumes:
+         - ./data:/data
+       restart: unless-stopped
+   ```
+
+2. Mit `docker compose up -d` starten.
+3. `http://<IP-des-Hosts>:3080` auf dem Anzeigegerät öffnen.
+
+Update: `docker compose pull` und danach `docker compose up -d`. Statt `latest` lässt sich auch eine feste Version wie `1.17.0` eintragen.
+
+### Selbst bauen
 
 1. Unter [Releases](https://github.com/Timo2488/Hoerspielbox/releases/latest) die Datei `hoerspielbox-v….zip` herunterladen, entpacken und in den Ordner `hoerspielbox` wechseln.
 2. `.env.example` nach `.env` kopieren und mindestens `ABS_URL` und `ABS_API_KEY` eintragen. `ABS_URL` muss vom Container aus erreichbar sein, `localhost` funktioniert daher nicht.
@@ -125,24 +157,15 @@ Die Datei `.env` enthält den API-Schlüssel und gehört nicht ins Git-Repositor
 
 ### Erstinstallation
 
-1. Unter [Releases](https://github.com/Timo2488/Hoerspielbox/releases/latest) die Datei `hoerspielbox-v….zip` herunterladen und entpacken. Sie enthält den Ordner `hoerspielbox`.
-2. Den **Inhalt** dieses Ordners nach `/mnt/cache/appdata/hoerspielbox` kopieren.
-3. Im Unraid Terminal das Docker Image bauen:
-
-   ```sh
-   cd /mnt/cache/appdata/hoerspielbox
-   docker build -t hoerspielbox:latest .
-   ```
-
-4. In der Unraid Oberfläche **Docker → Add Container** öffnen und eintragen:
+1. In der Unraid Oberfläche **Docker → Add Container** öffnen und eintragen:
 
    | Feld | Wert |
    | --- | --- |
    | Name | `hoerspielbox` |
-   | Repository | `hoerspielbox:latest` |
+   | Repository | `ghcr.io/timo2488/hoerspielbox:latest` |
    | Network Type | `Bridge` |
 
-5. Über **Add another Path, Port, Variable, Label or Device** hinzufügen:
+2. Über **Add another Path, Port, Variable, Label or Device** hinzufügen:
 
    | Typ | Im Container | Wert |
    | --- | --- | --- |
@@ -153,13 +176,32 @@ Die Datei `.env` enthält den API-Schlüssel und gehört nicht ins Git-Repositor
 
    Weitere Variablen sind optional, siehe [Konfiguration](#konfiguration).
 
-6. Mit **Apply** starten und `http://<IP-des-Hosts>:3080` auf dem Anzeigegerät öffnen (bei abweichendem Host-Port diesen verwenden).
+3. Mit **Apply** starten und `http://<IP-des-Hosts>:3080` auf dem Anzeigegerät öffnen (bei abweichendem Host-Port diesen verwenden).
 
 ### Update
 
-**Vor jedem Update den Projektordner und insbesondere das Datenverzeichnis sichern.** Das vorhandene `/data` Volume darf beim Austausch der Programmdateien nicht gelöscht oder überschrieben werden.
+**Vor jedem Update das Datenverzeichnis sichern.** Es darf beim Update nicht gelöscht oder überschrieben werden, auch nicht beim Austausch der Programmdateien eines selbst gebauten Images.
 
-1. Die neue Version wie bei der Erstinstallation herunterladen und den Inhalt des entpackten Ordners nach `/mnt/cache/appdata/hoerspielbox` kopieren. Bestehendes Datenverzeichnis behalten.
+In der Unraid Oberfläche unter **Docker** auf **Check for Updates** klicken, das Update der Hörspielbox anwenden und danach die Seite auf dem Anzeigegerät neu laden.
+
+### Image selbst bauen
+
+Nur nötig, wenn das fertige Image nicht verwendet werden soll.
+
+1. Unter [Releases](https://github.com/Timo2488/Hoerspielbox/releases/latest) die Datei `hoerspielbox-v….zip` herunterladen und entpacken. Sie enthält den Ordner `hoerspielbox`.
+2. Den **Inhalt** dieses Ordners nach `/mnt/cache/appdata/hoerspielbox` kopieren.
+3. Im Unraid Terminal das Docker Image bauen:
+
+   ```sh
+   cd /mnt/cache/appdata/hoerspielbox
+   docker build -t hoerspielbox:latest .
+   ```
+
+4. Den Container wie bei der Erstinstallation anlegen, als Repository aber `hoerspielbox:latest` eintragen.
+
+Update eines selbst gebauten Images:
+
+1. Die neue Version herunterladen und den Inhalt des entpackten Ordners nach `/mnt/cache/appdata/hoerspielbox` kopieren. Bestehendes Datenverzeichnis behalten.
 2. Docker Image neu bauen:
 
    ```sh
@@ -170,6 +212,8 @@ Die Datei `.env` enthält den API-Schlüssel und gehört nicht ins Git-Repositor
 3. Den Container in der Unraid Docker Oberfläche über **Edit → Apply** neu erstellen.
 4. Browserseite auf dem Anzeigegerät neu laden.
 
+Wechsel zum fertigen Image: unter **Edit** als Repository `ghcr.io/timo2488/hoerspielbox:latest` eintragen und **Apply** wählen. Die Pfadzuordnung für `/data` unverändert lassen, dann bleiben Favoriten und Messwerte erhalten.
+
 ## Konfiguration
 
 Die Variablen gelten für alle Installationsarten. Bei Docker Compose werden sie in `.env` eingetragen, auf Unraid in der Containerkonfiguration.
@@ -179,6 +223,7 @@ Die Variablen gelten für alle Installationsarten. Bei Docker Compose werden sie
 | `ABS_URL` | URL des Audiobookshelf Servers (erforderlich) |
 | `ABS_API_KEY` | Audiobookshelf API Schlüssel (erforderlich) |
 | `CHILD_NAME` | Optional: Name für den Seitentitel, die Überschrift und den Gute-Nacht-Gruß |
+| `UI_LANGUAGE` | Optional: Sprache der Oberfläche und der Docker-Logs, `de` (Standard) oder `en` |
 | `LIBRARY_ID` | Optional: auf eine Bibliothek beschränken |
 | `DATA_DIR` | Optional: Datenverzeichnis, Standard `/data` |
 | `PUID` | Optional: Benutzer-ID, der das Datenverzeichnis gehört und unter der die Hörspielbox läuft, Standard `1000` |
@@ -201,6 +246,7 @@ Die Variablen gelten für alle Installationsarten. Bei Docker Compose werden sie
 Beispiele für Unraid unter **Docker → Hörspielbox → Edit → Add another Path, Port, Variable, Label or Device → Variable**:
 
 * Persönliche Ansprache: `CHILD_NAME` als Key und den gewünschten Namen als Value eintragen. Beispielsweise ergibt `CHILD_NAME=Timo` die Überschrift „🌈 Timo’s Hörspielbox!“ und `CHILD_NAME=Johannes` die Überschrift „🌈 Johannes Hörspielbox!“ (Namen auf s oder ß bleiben unverändert). Ohne Namen oder bei einem Wert aus Leerzeichen erscheinen „(M)eine Hörspielbox!“ und „Gute Nacht!“.
+* Englische Oberfläche: `UI_LANGUAGE=en`. Mit `CHILD_NAME=Timo` lautet die Überschrift dann „🌈 Timo’s Story Box!“. Auch die Meldungen im Docker-Log sind dann englisch. Titel und Cover kommen unverändert aus Audiobookshelf.
 * Feste Anzahl: `STAR_COUNT=100`
 * Zufällige Anzahl: `STAR_COUNT_MIN=50` und `STAR_COUNT_MAX=100` (dabei `STAR_COUNT` nicht setzen)
 * Deutlich heller: `STAR_BRIGHTNESS=9`
@@ -217,7 +263,7 @@ Wer die Dateien über die Unraid-Freigabe bearbeiten möchte, kann `PUID=99` und
 
 Die Hostverzeichniszuordnung für `/data` muss in der Unraid Containerkonfiguration bestehen bleiben. Favoriten liegen unter `/data/favorites.json`, optimierte WebP Cover unter `/data/covers-v1`, gemessene Lautstärken unter `/data/loudness.json`.
 
-**Sicherheit:** Der Favoritenendpunkt ist bewusst ohne zusätzliche Passwortabfrage erreichbar. Die Anwendung nur in einem vertrauenswürdigen Netzwerk oder hinter einer geeigneten Zugriffskontrolle bereitstellen.
+**Sicherheit:** Die Hörspielbox hat keine Anmeldung. Wer sie im Netzwerk erreicht, kann die freigegebene Bibliothek sehen und abspielen sowie Favoriten und Hörpositionen ändern. Der API-Schlüssel bleibt auf dem Server. Am besten einen eigenen Audiobookshelf-Benutzer verwenden, der nur die Kinderhörspiele sieht. Die Anwendung nicht direkt ins Internet stellen, sondern nur in einem vertrauenswürdigen Netzwerk oder hinter einer geeigneten Zugriffskontrolle bereitstellen.
 
 ### Automatische Aktualisierung
 
@@ -244,7 +290,7 @@ Auf einem Entwicklungsrechner mit Node.js (mindestens 22) und `zip`:
 
 ```sh
 npm run check:version
-npm run release -- 1.16.0
+npm run release -- 1.17.0
 ```
 
 Das Releaseskript aktualisiert die Version in `package.json`, prüft die Versionsverwendung und erzeugt ein ZIP mit passendem Dateinamen. Die Versionshistorie steht in [`CHANGELOG.md`](CHANGELOG.md). Die Beispielversion oben entspricht diesem Release.

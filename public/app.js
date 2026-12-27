@@ -1,5 +1,10 @@
 const $ = id => document.getElementById(id);
 const audio=$('audio');
+// Texte in der gewählten Sprache (UI_LANGUAGE), vom Server in die Seite geschrieben.
+const texts = JSON.parse($('texts').textContent);
+const t = (key, values = {}) => texts[key].replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+const coverLabel = (title, selected, playing) => t(selected ? (playing ? 'pause' : 'resume') : 'play', {title});
+const LOADING_TEXTS = [texts.loading, texts.stillLoading, texts.restarting];
 // Nur freigegebene Ereignisse und Zahlen, keine URLs, Titel oder Tokens.
 let debugEnabled = document.documentElement.dataset.debug === "true", debugQueue = [], debugSending = false;
 function debugEvent(event, fields = {}) {
@@ -82,7 +87,7 @@ function update() {
     card.querySelector('.restart').hidden = !selected;
     card.querySelector('.cover').setAttribute(
       'aria-label',
-      card.dataset.title + (selected ? (isPlaying ? ' pausieren' : ' fortsetzen') : ' abspielen')
+      coverLabel(card.dataset.title, selected, isPlaying)
     );
   });
   updateProgress();
@@ -109,7 +114,7 @@ async function restartActiveBook(bookId) {
     const book = books.find(b => b.id === bookId);
     if (book) { await play(book, 0); return; }
   }
-  if (pendingPlayRequest !== null || !session) { message('Hörspiel lädt …'); return; }
+  if (pendingPlayRequest !== null || !session) { message(t('stillLoading')); return; }
   const restartId = ++restartRequest;
   const currentSession = session;
   // Ein Neustart ist kein manueller Stopp: den Cover-Fokus durchgehend halten.
@@ -123,7 +128,7 @@ async function restartActiveBook(bookId) {
   audio.pause();
   chooseTrack(0, true);
   update();
-  message('Starte von Anfang …');
+  message(t('restarting'));
 }
 
 function cardFor(b) {
@@ -152,8 +157,8 @@ function cardFor(b) {
   restart.type = 'button';
   restart.className = 'restart';
   restart.textContent = '↺';
-  restart.title = 'Von Anfang an starten';
-  restart.setAttribute('aria-label', b.title + ' von Anfang an starten');
+  restart.title = t('restart');
+  restart.setAttribute('aria-label', t('restartStory', {title: b.title}));
   restart.hidden = true;
   restart.addEventListener('click', async event => {
     event.stopPropagation();
@@ -203,7 +208,7 @@ async function toggleFavorite() {
     favorites = result.favorites;
     refreshFavorites();
   } catch (error) {
-    showErrorToast('Favorit konnte nicht gespeichert werden: ' + error.message);
+    showErrorToast(t('favoriteFailed', {error: error.message}));
   } finally {
     pendingFavoriteToggles.delete(b.id);
   }
@@ -333,7 +338,6 @@ const LOAD_RETRY_SECONDS = [5, 10, 30, 60];
 const LIBRARY_REFRESH_MS = Number(document.documentElement.dataset.refreshMinutes) * 60000;
 const REFRESH_RETRY_MS = 60000;
 const REFRESH_QUIET_MS = 10000;
-const EMPTY_LIBRARY_TEXT = 'Noch keine Hörspiele gefunden.';
 let loadRunning = false, loadFailures = 0, loadRetryTimer = null, lastLoadAt = 0, lastRefreshAt = 0, loadErrorShown = false;
 async function load() {
   if (loadRunning) return;
@@ -362,8 +366,8 @@ async function load() {
     else if (changed) refreshLibraryView();
     restoreSavedViewOnce();
     debugEvent("load-ok");
-    if (!books.length) message(EMPTY_LIBRARY_TEXT);
-    else if ($('message').textContent === EMPTY_LIBRARY_TEXT) message('');
+    if (!books.length) message(texts.emptyLibrary);
+    else if ($('message').textContent === texts.emptyLibrary) message('');
   } catch (e) {
     debugEvent('load-error');
     // Eine fehlgeschlagene Hintergrundaktualisierung lässt die Bibliothek
@@ -372,7 +376,7 @@ async function load() {
       const delay = LOAD_RETRY_SECONDS[Math.min(loadFailures, LOAD_RETRY_SECONDS.length - 1)];
       loadFailures++;
       loadErrorShown = true;
-      message('Verbindung fehlgeschlagen: ' + e.message + '. Neuer Versuch läuft automatisch …');
+      message(t('connectionFailed', {error: e.message}));
       loadRetryTimer = setTimeout(load, delay * 1000);
     }
   } finally {
@@ -511,7 +515,7 @@ function resume() {
     chapterTransitionPosition = null;
     update();
     stopSleepTimer();
-    message('Bitte Cover erneut antippen.');
+    message(t('tapAgain'));
   });
 }
 // Ein bewusster Abbruch waehrend des Ladens ist kein Medienfehler.
@@ -556,7 +560,7 @@ async function play(b, startAt = null) {
   restartingBook = false;
   activeId = b.id;
   loadingId = b.id;
-  message('Lade Hörspiel …');
+  message(t('loading'));
   update();
   cancelPendingSeek();
   audio.pause();
@@ -577,7 +581,7 @@ async function play(b, startAt = null) {
     const data = await r.json();
     if (id !== requestId) return;
     if (!r.ok) throw Error(data.error || r.status);
-    if (!data.tracks?.length) throw Error('Keine Audiospuren gefunden');
+    if (!data.tracks?.length) throw Error(t('noTracks'));
     session = data;
     bookGain = data.gain > 0 && data.gain <= 1 ? data.gain : 1;
     setPlayerVolume(1);
@@ -594,7 +598,7 @@ async function play(b, startAt = null) {
       activeId = null;
       loadingId = null;
       update();
-      message('Wiedergabe fehlgeschlagen: ' + e.message);
+      message(t('playFailed', {error: e.message}));
     }
   }
 }
@@ -620,8 +624,8 @@ audio.addEventListener('error', () => {
     audio.pause();
     if (sleepEndAt) stopSleepTimer();
     update();
-    message('Hörspiel konnte nicht geladen werden. Bitte Cover erneut antippen.');
-    showErrorToast('Audio konnte nicht geladen werden. Bitte erneut versuchen.');
+    message(t('storyFailed'));
+    showErrorToast(t('audioFailed'));
   });
 });
 audio.addEventListener('play',()=>{chapterTransitionPosition=null;switchingTrack=false;restartingBook=false;update();refreshSleepUi()});
@@ -629,7 +633,7 @@ audio.addEventListener('play',()=>{chapterTransitionPosition=null;switchingTrack
 audio.addEventListener('playing',()=>{
   if (pendingPlayRequest !== null || !session || audio.paused) return;
   loadingId=null;
-  if (['Lade Hörspiel …','Hörspiel lädt …','Starte von Anfang …'].includes($('message').textContent)) message('');
+  if (LOADING_TEXTS.includes($('message').textContent)) message('');
   update();refreshSleepUi();
 });
 // Die Pause beim Kapitelende darf den Einschlaftimer nicht abbrechen.
@@ -637,7 +641,7 @@ audio.addEventListener('playing',()=>{
 audio.addEventListener('pause',()=>{
   if (pendingPlayRequest === null && loadingId && session && !switchingTrack && !restartingBook && audio.paused) {
     loadingId=null;
-    if (['Lade Hörspiel …','Hörspiel lädt …'].includes($('message').textContent)) message('');
+    if ([texts.loading, texts.stillLoading].includes($('message').textContent)) message('');
   }
   if (!switchingTrack && !restartingBook && !sleepTimerExpiring && sleepEndAt) {
     if (atTrackBoundary()) {
@@ -902,7 +906,7 @@ function setView(view) {
     // Reihen und Positionen erhalten, damit ein Ansichtswechsel nichts neu mischt.
     if (previousView === 'coverflow') requestAnimationFrame(() => window.scrollTo(0, classicScrollY));
   }
-  $('saver-start').textContent = flow ? '🏠 Normale Ansicht' : '🎨 CoverFlow öffnen';
+  $('saver-start').textContent = flow ? '🏠 ' + t('classicView') : '🎨 ' + t('coverflowView');
   sleepDialog.hidden = true;
   noteSaverActivity();
   try { localStorage.setItem(VIEW_KEY, currentView); } catch (e) { /* Optional */ }
@@ -1049,7 +1053,7 @@ function refreshFlowPlayback() {
       tile.classList.toggle('flow-paused', selected && !playing);
       const restart = tile.querySelector('.flow-restart');
       if (restart) restart.hidden = !selected;
-      tile.setAttribute('aria-label', tile.dataset.flowTitle + (selected ? (playing ? ' pausieren' : ' fortsetzen') : ' abspielen'));
+      tile.setAttribute('aria-label', coverLabel(tile.dataset.flowTitle, selected, playing));
     });
   }
   updateProgress();
@@ -1199,7 +1203,7 @@ function buildCoverSaver() {
         tile.className = 'saver-tile';
         tile.dataset.flowBook = book.id;
         tile.dataset.flowTitle = book.title;
-        tile.setAttribute('aria-label', book.title + ' abspielen');
+        tile.setAttribute('aria-label', coverLabel(book.title));
         const img = document.createElement('img');
         img.src = book.cover;
         img.alt = '';
@@ -1209,8 +1213,8 @@ function buildCoverSaver() {
         const restart = document.createElement('span');
         restart.className = 'flow-restart';
         restart.textContent = '↺';
-        restart.title = 'Von Anfang an starten';
-        restart.setAttribute('aria-label', book.title + ' von Anfang an starten');
+        restart.title = t('restart');
+        restart.setAttribute('aria-label', t('restartStory', {title: book.title}));
         restart.hidden = true;
         tile.append(restart);
         set.append(tile);
@@ -1241,6 +1245,7 @@ function buildCoverSaver() {
   });
   return true;
 }
+$('saver-start').textContent = '🎨 ' + t('coverflowView');
 $('saver-start').addEventListener('click', () => setView(currentView === 'classic' ? 'coverflow' : 'classic'));
 // Die gespeicherte Ansicht nur beim ersten erfolgreichen Laden wiederherstellen.
 // Bei spaeteren Bibliotheksaktualisierungen bleibt die aktuelle Auswahl erhalten.
@@ -1299,10 +1304,10 @@ function refreshSleepUi() {
   const active = sleepEndAt > 0;
   sleepOpen.classList.toggle('timer-active', active);
   sleepOpen.textContent = active ? '🌙 ' + sleepTimeLabel(remaining) : '🌙';
-  sleepOpen.setAttribute('aria-label', active ? 'Einschlaftimer: ' + sleepTimeLabel(remaining) + ' verbleibend' : 'Gute Nacht Einstellungen öffnen');
-  sleepStatus.textContent = active ? 'Noch ' + sleepTimeLabel(remaining) + ' bis zum Pausieren.' : (canStartSleepTimer() ? 'Kein Einschlaftimer aktiv.' : 'Starte zuerst ein Hörspiel, um den Timer zu verwenden.');
+  sleepOpen.setAttribute('aria-label', active ? t('sleepRemaining', {time: sleepTimeLabel(remaining)}) : t('sleepSettings'));
+  sleepStatus.textContent = active ? t('timerActive', {time: sleepTimeLabel(remaining)}) : t(canStartSleepTimer() ? 'timerInactive' : 'timerNeedsStory');
   sleepCancel.hidden = !active;
-  sleepNight.textContent = nightMode ? 'Nachtmodus ausschalten' : 'Nachtmodus einschalten';
+  sleepNight.textContent = t(nightMode ? 'nightOff' : 'nightOn');
   sleepNight.setAttribute('aria-pressed', String(nightMode));
   const enabled = canStartSleepTimer();
   const bookMs = remainingBookMs();
@@ -1313,7 +1318,7 @@ function refreshSleepUi() {
     button.disabled = !enabled || !Number.isFinite(timerMs) || bookMs < timerMs;
   });
   sleepUntilEnd.disabled = !enabled || bookMs <= 0;
-  sleepUntilEnd.textContent = bookMs > 0 ? 'Hörspielende (' + Math.ceil(bookMs / 60000) + ' Min.)' : 'Hörspielende';
+  sleepUntilEnd.textContent = bookMs > 0 ? t('storyEndMinutes', {minutes: Math.ceil(bookMs / 60000)}) : t('storyEnd');
 }
 function stopSleepTimer() {
   if (sleepEndAt) debugEvent("sleep-stop");
