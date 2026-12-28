@@ -17,10 +17,15 @@ export const TEXTS = {
       T_SLEEP_HINT: 'In den letzten fünf Minuten wird die Lautstärke wie gewohnt sanft reduziert. Nach 30 Sekunden Ruhe erscheint der Sternenhimmel.',
       T_FAVORITES: 'Meine Lieblinge',
       T_ALL_STORIES: 'Alle Hörspiele',
+      T_BACK: 'Zurück',
       T_VERSION_LABEL: 'Version und Copyright',
       T_WAKE: 'Bildschirm zum Aufwecken berühren'
     },
     client: {
+      episodes: '{count} Folgen',
+      stories: '{count} Hörspiele',
+      openGroup: '{title} öffnen, {count}',
+      jumpTo: 'Zum Buchstaben {letter}',
       play: '{title} abspielen',
       pause: '{title} pausieren',
       resume: '{title} fortsetzen',
@@ -96,10 +101,15 @@ export const TEXTS = {
       T_SLEEP_HINT: 'The volume fades out gently during the last five minutes. The starry sky appears after 30 seconds without a touch.',
       T_FAVORITES: 'My favorites',
       T_ALL_STORIES: 'All stories',
+      T_BACK: 'Back',
       T_VERSION_LABEL: 'Version and copyright',
       T_WAKE: 'Touch the screen to wake it up'
     },
     client: {
+      episodes: '{count} episodes',
+      stories: '{count} stories',
+      openGroup: 'Open {title}, {count}',
+      jumpTo: 'Jump to letter {letter}',
       play: 'Play {title}',
       pause: 'Pause {title}',
       resume: 'Resume {title}',

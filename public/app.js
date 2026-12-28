@@ -90,8 +90,14 @@ function update() {
       coverLabel(card.dataset.title, selected, isPlaying)
     );
   });
+  document.querySelectorAll('.series').forEach(tile => {
+    const selected = !!activeId && books.some(b => b.id === activeId && b.groups.some(({name}) => name === tile.dataset.series));
+    tile.classList.toggle('active', selected);
+    tile.classList.toggle('paused', selected && !isPlaying);
+  });
   updateProgress();
   refreshFlowPlayback();
+  scheduleFades();
 }
 // Fortschrittsring: einmal pro Sekunde aktualisieren, ohne das Raster neu aufzubauen.
 // Der Ring beginnt oben und füllt sich im Uhrzeigersinn.
@@ -99,7 +105,7 @@ function updateProgress() {
   const duration = Number(session?.duration) || 0;
   const fraction = loadingId === activeId && loadingId !== null ? 1 : duration > 0 ? Math.max(0, Math.min(1, position() / duration)) : 0;
   const progress = (fraction * 100).toFixed(2) + '%';
-  document.querySelectorAll('.book.active, .saver-tile.flow-active').forEach(card => {
+  document.querySelectorAll('.book.active, .series.active, .saver-tile.flow-active').forEach(card => {
     card.style.setProperty('--track-progress', progress);
   });
 }
@@ -131,40 +137,16 @@ async function restartActiveBook(bookId) {
   message(t('restarting'));
 }
 
-function cardFor(b) {
-  const card = document.createElement('article');
-  card.className = 'book';
-  card.dataset.id = b.id;
-  card.dataset.title = b.title;
-
-  const cover = document.createElement('button');
-  cover.type = 'button';
-  cover.className = 'cover';
-
-  const img = document.createElement('img');
-  img.src = b.cover;
-  img.alt = '';
-  img.loading = 'lazy';
-  cover.append(img);
-
+function favoriteStar(id) {
   const star = document.createElement('span');
   star.className = 'favorite-star';
   star.textContent = '★';
   star.setAttribute('aria-hidden', 'true');
-  star.hidden = !favorites.includes(b.id);
-
-  const restart = document.createElement('button');
-  restart.type = 'button';
-  restart.className = 'restart';
-  restart.textContent = '↺';
-  restart.title = t('restart');
-  restart.setAttribute('aria-label', t('restartStory', {title: b.title}));
-  restart.hidden = true;
-  restart.addEventListener('click', async event => {
-    event.stopPropagation();
-    await restartActiveBook(b.id);
-  });
-
+  star.hidden = !favorites.includes(id);
+  return star;
+}
+// Antippen und Haltegeste für Cover und Stapel: Drei Sekunden halten ändert den Favoriten.
+function addCoverGestures(card, cover, id, onTap) {
   // Touch Events funktionieren auch in älteren Android WebViews zuverlässig.
 // Mausbedienung bleibt für Mac und PC erhalten.
 let holdTimer = null;
@@ -194,14 +176,14 @@ async function toggleFavorite() {
   card.classList.remove('cover-pressed');
 
   // Doppelte Anfragen fuer dasselbe Buch vermeiden, solange die API antwortet.
-  if (pendingFavoriteToggles.has(b.id)) return;
-  pendingFavoriteToggles.add(b.id);
+  if (pendingFavoriteToggles.has(id)) return;
+  pendingFavoriteToggles.add(id);
   // Der Stern auf dem Cover zeigt den Favoritenstatus direkt an.
   try {
     const response = await fetch('/api/favorites/toggle', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: b.id })
+      body: JSON.stringify({ id })
     });
     const result = await response.json();
     if (!response.ok) throw Error(result.error || response.status);
@@ -210,7 +192,7 @@ async function toggleFavorite() {
   } catch (error) {
     showErrorToast(t('favoriteFailed', {error: error.message}));
   } finally {
-    pendingFavoriteToggles.delete(b.id);
+    pendingFavoriteToggles.delete(id);
   }
 }
 
@@ -244,8 +226,11 @@ cover.addEventListener('touchmove', event => {
   const touch = event.touches[0];
   moveHold(touch.clientX, touch.clientY);
 }, { passive: true });
-cover.addEventListener('touchend', cancelHold);
-cover.addEventListener('touchcancel', cancelHold);
+// Nach dem Loslassen schickt der Browser noch künstliche Mausereignisse. Ohne neuen Zeitstempel
+// begänne damit nach langem Halten eine neue Geste, und der Klickschutz wäre aufgehoben.
+const endTouch = () => { lastTouchAt = Date.now(); cancelHold(); };
+cover.addEventListener('touchend', endTouch);
+cover.addEventListener('touchcancel', endTouch);
 
 // Desktop: langer Mausklick.
 cover.addEventListener('mousedown', event => {
@@ -269,12 +254,53 @@ cover.addEventListener('click', event => {
     ignoreClick = false;
     return;
   }
-  if (activeId === b.id) {
-    toggleActivePlayback();
-  } else {
-    play(b);
-  }
+  onTap();
 });
+}
+// Lieblinge in derselben Reihenfolge wie die Übersicht. Einzelne Folgen stehen dort, wo ihr Stapel steht.
+function favoriteItems() {
+  const ids = new Set(favorites), stacks = seriesGroups(), items = new Map();
+  overviewEntries(stacks).forEach(({name, episodes, stacked}) => {
+    const groupId = stacked && stackId(name, episodes);
+    if (ids.has(groupId)) items.set(groupId, () => seriesTile(name, episodes));
+    episodes.forEach(b => { if (ids.has(b.id)) items.set(b.id, () => cardFor(b)); });
+  });
+  return items;
+}
+function cardFor(b) {
+  const card = document.createElement('article');
+  card.className = 'book';
+  card.dataset.id = b.id;
+  card.dataset.title = b.title;
+
+  const cover = document.createElement('button');
+  cover.type = 'button';
+  cover.className = 'cover';
+
+  const img = document.createElement('img');
+  img.src = b.cover;
+  img.alt = '';
+  img.loading = 'lazy';
+  cover.append(img);
+
+  const star = favoriteStar(b.id);
+
+  const restart = document.createElement('button');
+  restart.type = 'button';
+  restart.className = 'restart';
+  restart.textContent = '↺';
+  restart.title = t('restart');
+  restart.setAttribute('aria-label', t('restartStory', {title: b.title}));
+  restart.hidden = true;
+  restart.addEventListener('click', async event => {
+    event.stopPropagation();
+    await restartActiveBook(b.id);
+  });
+
+  addCoverGestures(card, cover, b.id, () => {
+    if (activeId === b.id) toggleActivePlayback();
+    else play(b);
+  });
 
   const coverWrap = document.createElement('div');
   coverWrap.className = 'cover-wrap';
@@ -290,45 +316,224 @@ cover.addEventListener('click', event => {
 function refreshFavorites() {
   const ids = new Set(favorites);
   const fav = $('favorites');
-  const selected = books.filter(book => ids.has(book.id));
+  const items = favoriteItems();
   // Vor dem Einblenden messen: Scroll-Snap hält sonst das bisher erste Cover am Rand fest,
   // und ein davor eingefügtes neues Cover verschwindet links.
   const atStart = fav.scrollLeft < 10;
-  $('favorites-section').hidden = selected.length === 0;
+  $('favorites-section').hidden = !items.size || openSeries !== null;
 
   // Vorhandene Karten behalten ihre Event-Listener, Bilder und ihren Zustand.
   const existing = new Map(Array.from(fav.children, card => [card.dataset.id, card]));
   for (const card of existing.values()) {
-    if (!ids.has(card.dataset.id)) card.remove();
+    if (!items.has(card.dataset.id)) card.remove();
   }
   // Reihenfolge entspricht wie beim kompletten render() der Bibliotheksreihenfolge.
-  selected.forEach((book, index) => {
-    const card = existing.get(book.id) || cardFor(book);
+  Array.from(items).forEach(([id, create], index) => {
+    const card = existing.get(id) || create();
     const atIndex = fav.children[index];
     if (atIndex !== card) fav.insertBefore(card, atIndex || null);
   });
   if (atStart) fav.scrollLeft = 0;
 
-  document.querySelectorAll('.book').forEach(card => {
+  document.querySelectorAll('.book, .series').forEach(card => {
     const star = card.querySelector('.favorite-star');
     if (star) star.hidden = !ids.has(card.dataset.id);
   });
   update();
 }
+// Gruppierung (GROUP_BY): Ab zwei Hörspielen werden eine Serie, ein Autor oder ein Ordner zu einem Stapel.
+// Mit mehreren Serien oder Autoren liegt ein Hörspiel in jedem dieser Stapel.
+let openSeries = null, overviewScroll = 0, overviewFavoritesScroll = 0;
+function seriesGroups() {
+  const groups = new Map();
+  books.forEach(b => b.groups.forEach(({name, order}) => {
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push({book: b, order});
+  }));
+  groups.forEach((entries, name) => {
+    if (entries.length < 2) { groups.delete(name); return; }
+    // Folgen ohne Nummer stehen am Ende, „10“ kommt nach „2“.
+    entries.sort((a, b) => (!a.order - !b.order) ||
+      a.order.localeCompare(b.order, undefined, {numeric: true}) ||
+      a.book.title.localeCompare(b.book.title, undefined, {numeric: true}));
+    groups.set(name, entries.map(({book}) => book));
+  });
+  return groups;
+}
+const stackId = (name, episodes) => episodes[0].groups.find(group => group.name === name).id;
+const GROUP_BY = document.documentElement.dataset.groupBy;
+const ALPHABET = document.documentElement.dataset.alphabet;
+const STACK_NAMES = document.documentElement.dataset.stackNames === 'true';
+// Mit Alphabet zählen Artikel nicht: „Der Mondwal“ steht unter M.
+const sortName = name => ALPHABET !== 'off' ? name.replace(/^(der|die|das|ein|eine|the|an?)\s+(?=\S)/i, '') : name;
+// Reihenfolge der Übersicht: Stapel stehen alphabetisch zwischen den einzelnen Hörspielen.
+function overviewEntries(stacks) {
+  const entries = books.filter(b => !b.groups.some(({name}) => stacks.has(name))).map(b => ({name: b.title, episodes: [b], stacked: false}));
+  stacks.forEach((episodes, name) => entries.push({name, episodes, stacked: true}));
+  if (stacks.size || ALPHABET !== 'off') entries.sort((a, b) => sortName(a.name).localeCompare(sortName(b.name), undefined, {numeric: true}));
+  return entries;
+}
+const countText = count => t(GROUP_BY === 'series' ? 'episodes' : 'stories', {count});
+const letterStrip = $('letters').firstElementChild;
+// Der Rand unter der Leiste wächst erst, wenn eine Reihe darunter wandert, und verschwindet
+// zwischen zwei Reihen. Karteireiter und Überschriften direkt unter der Leiste bleiben so sichtbar.
+function softEdge(edge) {
+  const grid = $('grid'), cards = grid.children;
+  if (!cards.length) return 0;
+  // Binärsuche: erste Karte, die noch unter der Leiste hervorschaut.
+  let from = 0, to = cards.length - 1;
+  while (from < to) {
+    const middle = (from + to) >> 1;
+    if (cards[middle].getBoundingClientRect().bottom > edge) to = middle; else from = middle + 1;
+  }
+  const row = cards[from].getBoundingClientRect();
+  // Platz über der ersten Reihe, dort sitzen die Karteireiter.
+  const lead = cards[0].getBoundingClientRect().top - grid.getBoundingClientRect().top;
+  return Math.max(0, Math.min(1, (edge - row.top + lead) / 24, (row.bottom - edge) / 12));
+}
+// Weiche Ränder nur dort zeigen, wo beim Scrollen noch etwas kommt.
+function updateFades() {
+  const page = document.documentElement, bodyClass = document.body.classList;
+  bodyClass.toggle('more-above', window.scrollY > 2);
+  bodyClass.toggle('more-below', window.scrollY + window.innerHeight < page.scrollHeight - 2);
+  for (const bar of [$('letters'), $('series-bar')]) {
+    bar.style.setProperty('--soft', bar.hidden ? 0 : softEdge(bar.getBoundingClientRect().bottom).toFixed(2));
+  }
+  for (const strip of [$('favorites'), letterStrip]) {
+    strip.classList.toggle('more-left', strip.scrollLeft > 2);
+    strip.classList.toggle('more-right', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2);
+  }
+}
+// Der Mond steht fest oben, die Leiste schiebt sich beim Scrollen in seine Reihe. Wer genau
+// dazwischen anhält, sähe beide versetzt. Dann gleitet die Seite das letzte Stück weiter.
+const MOON_ROW = 58;
+let settleTimer = null, touching = false, lastScrollY = 0, scrollingDown = true;
+function settleBar() {
+  const bar = [$('series-bar'), $('letters')].find(item => !item.hidden);
+  if (!bar || touching || currentView === 'coverflow') return;
+  const top = bar.getBoundingClientRect().top, y = window.scrollY;
+  if (top <= .5 || top >= MOON_ROW || y < 1) return;
+  const canDock = y + top <= document.documentElement.scrollHeight - window.innerHeight;
+  const target = scrollingDown && canDock ? Math.ceil(y + top) : Math.max(0, Math.floor(y + top - MOON_ROW));
+  window.scrollTo({top: target, behavior: 'smooth'});
+}
+const scheduleSettle = () => { clearTimeout(settleTimer); settleTimer = setTimeout(settleBar, 160); };
+window.addEventListener('scroll', () => {
+  if (window.scrollY !== lastScrollY) scrollingDown = window.scrollY > lastScrollY;
+  lastScrollY = window.scrollY;
+  scheduleSettle();
+}, {passive: true});
+window.addEventListener('touchstart', () => { touching = true; }, {passive: true});
+for (const type of ['touchend', 'touchcancel']) window.addEventListener(type, event => { touching = event.touches.length > 0; scheduleSettle(); }, {passive: true});
+let fadeFrame = null;
+const scheduleFades = () => { fadeFrame ??= requestAnimationFrame(() => { fadeFrame = null; updateFades(); }); };
+for (const target of [window, $('favorites'), letterStrip]) target.addEventListener('scroll', scheduleFades, {passive: true});
+window.addEventListener('resize', scheduleFades);
+// Ein Buchstabe führt immer an dieselbe Stelle: Seine Reihe steht danach genauso unter der
+// eingerasteten Leiste wie die erste Reihe.
+function jumpTo(node) {
+  const y = window.scrollY, max = document.documentElement.scrollHeight - window.innerHeight;
+  const dock = Math.ceil(y + $('grid').getBoundingClientRect().top - $('letters').offsetHeight);
+  const wanted = dock + Math.round(node.getBoundingClientRect().top - $('grid').firstElementChild.getBoundingClientRect().top);
+  // Zu kurze Seiten können nicht einrasten, dort bleibt die Leiste unter dem Mond.
+  const top = max < dock ? Math.min(max, Math.max(0, dock - MOON_ROW)) : Math.min(max, wanted);
+  window.scrollTo({top, behavior: 'smooth'});
+}
+// Buchstabenleiste: nur vorhandene Buchstaben, Antippen springt zum ersten Cover.
+function renderLetters(letters) {
+  letterStrip.replaceChildren(...Array.from(letters, ([letter, node]) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = letter;
+    button.setAttribute('aria-label', t('jumpTo', {letter}));
+    button.addEventListener('click', () => jumpTo(node));
+    return button;
+  }));
+}
+function seriesTile(name, episodes) {
+  const tile = document.createElement('article');
+  tile.className = 'series';
+  tile.dataset.series = name;
+  tile.dataset.id = stackId(name, episodes);
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'cover';
+  button.setAttribute('aria-label', t('openGroup', {title: name, count: countText(episodes.length)}));
+  const img = document.createElement('img');
+  img.src = episodes[0].cover;
+  img.alt = '';
+  img.loading = 'lazy';
+  const count = document.createElement('span');
+  count.className = 'series-count';
+  count.textContent = countText(episodes.length);
+  const ring = document.createElement('span');
+  ring.className = 'series-ring';
+  button.append(ring, img, count, favoriteStar(tile.dataset.id));
+  addCoverGestures(tile, button, tile.dataset.id, () => showSeries(name));
+  tile.append(button);
+  if (!STACK_NAMES) return tile;
+  const label = document.createElement('p');
+  label.className = 'series-name';
+  label.textContent = name;
+  tile.append(label);
+  return tile;
+}
+function showSeries(name) {
+  if (openSeries === null) { overviewScroll = window.scrollY; overviewFavoritesScroll = $('favorites').scrollLeft; }
+  openSeries = name;
+  render();
+  window.scrollTo(0, name === null ? overviewScroll : 0);
+  if (name === null) $('favorites').scrollLeft = overviewFavoritesScroll;
+}
+$('series-back').addEventListener('click', () => showSeries(null));
 function render() {
   const fav = $('favorites');
   const grid = $('grid');
   fav.textContent = '';
   grid.textContent = '';
 
-  const ids = new Set(favorites);
-  const selected = books.filter(b => ids.has(b.id));
-  $('favorites-section').hidden = !selected.length;
 
   const favFrag = document.createDocumentFragment();
   const allFrag = document.createDocumentFragment();
-  selected.forEach(b => favFrag.append(cardFor(b)));
-  books.forEach(b => allFrag.append(cardFor(b)));
+  const series = seriesGroups();
+  if (openSeries !== null && !series.has(openSeries)) openSeries = null;
+  const items = favoriteItems();
+  items.forEach(create => favFrag.append(create()));
+  $('favorites-section').hidden = !items.size || openSeries !== null;
+  // Mit Namen halten alle Reihen denselben Abstand, auch Reihen ohne Stapel.
+  grid.classList.toggle('with-names', STACK_NAMES && series.size > 0 && openSeries === null);
+  $('series-bar').hidden = openSeries === null;
+  $('letters').hidden = ALPHABET === 'off' || openSeries !== null;
+  if (openSeries !== null) {
+    $('series-title').textContent = openSeries;
+    series.get(openSeries).forEach(b => allFrag.append(cardFor(b)));
+  } else {
+    const letters = new Map();
+    overviewEntries(series).forEach(entry => {
+      const node = entry.stacked ? seriesTile(entry.name, entry.episodes) : cardFor(entry.episodes[0]);
+      const add = () => allFrag.append(node);
+      if (ALPHABET === 'off') return add();
+      const first = sortName(entry.name).normalize('NFD').charAt(0).toUpperCase();
+      const letter = /[A-Z]/.test(first) ? first : '#';
+      if (letters.has(letter)) return add();
+      if (ALPHABET === 'sections') {
+        const heading = document.createElement('h3');
+        heading.className = 'letter-section';
+        heading.textContent = letter;
+        letters.set(letter, heading);
+        allFrag.append(heading);
+        return add();
+      }
+      letters.set(letter, node);
+      add();
+      const badge = document.createElement('span');
+      badge.className = 'letter';
+      badge.textContent = letter;
+      badge.setAttribute('aria-hidden', 'true');
+      node.append(badge);
+    });
+    renderLetters(letters);
+  }
 
   fav.append(favFrag);
   grid.append(allFrag);
@@ -818,6 +1023,7 @@ let nightMode = false;
 let sleepBlackout = false;
 let suppressWakeClickUntil = 0;
 const sleepOpen = $('sleep-open');
+let timerWasRunning = false;
 const sleepDialog = $('sleep-dialog');
 const sleepStatus = $('sleep-status');
 const sleepNight = $('sleep-night');
@@ -890,6 +1096,7 @@ function setView(view) {
   const flow = view === 'coverflow';
   document.body.classList.toggle('coverflow-mode', flow);
   document.documentElement.classList.toggle('coverflow-mode', flow);
+  scheduleFades();
   if (flow) {
     if (!saverRows.children.length && !buildCoverSaver()) {
       currentView = 'classic';
@@ -1307,6 +1514,7 @@ function refreshSleepUi() {
   const remaining = remainingSleepMs();
   const active = sleepEndAt > 0;
   sleepOpen.classList.toggle('timer-active', active);
+  if (document.body.classList.toggle('timer-running', active) !== timerWasRunning) { timerWasRunning = active; scheduleFades(); }
   sleepOpen.textContent = active ? '🌙 ' + sleepTimeLabel(remaining) : '🌙';
   sleepOpen.setAttribute('aria-label', active ? t('sleepRemaining', {time: sleepTimeLabel(remaining)}) : t('sleepSettings'));
   sleepStatus.textContent = active ? t('timerActive', {time: sleepTimeLabel(remaining)}) : t(canStartSleepTimer() ? 'timerInactive' : 'timerNeedsStory');

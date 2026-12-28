@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="__LANGUAGE__" data-debug="__DEBUG__" data-refresh-minutes="__REFRESH_MINUTES__">
+<html lang="__LANGUAGE__" data-debug="__DEBUG__" data-group-by="__GROUP_BY__" data-alphabet="__ALPHABET__" data-stack-names="__STACK_NAMES__" data-refresh-minutes="__REFRESH_MINUTES__">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -12,6 +12,9 @@
     }
 
     * { box-sizing: border-box; }
+    /* Umrandungen und alle Texte: am Tag hell, im Nachtmodus gedämpft. */
+    body { --rim: rgba(255,229,173,.85); --rim-panel: rgba(255,229,173,.85); --rim-timer: #eeb357; --ink: #ffe5ad; --bg: #282315; --inset: 4px; color: var(--ink); }
+    body.night-mode { --rim: #806c4d; --rim-panel: #a18a63; --rim-timer: #b98a45; --ink: #b8a47c; --bg: #0b0b10; }
     body { margin: 0; -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; }
     html { overflow-y: auto; -webkit-overflow-scrolling: touch; }
     /* Native Touch-Trägheit statt eigener JS-Scrollsteuerung. */
@@ -131,16 +134,17 @@
       gap: 14px;
       overflow-x: auto;
       overflow-y: hidden;
-      padding: 5px 5px 12px;
+      padding: 5px 0 12px;
       scroll-snap-type: x proximity;
-      scroll-padding-inline: 5px;
+      /* Eingerastete Cover liegen neben dem weichen Rand, nicht darin. */
+      scroll-padding-left: 30px;
       -webkit-overflow-scrolling: touch;
       scrollbar-width: none;
       touch-action: pan-x pan-y;
     }
 
     #favorites::-webkit-scrollbar { display: none; }
-    #favorites .book { scroll-snap-align: start; }
+    #favorites .book, #favorites .series { scroll-snap-align: start; }
 
     /* Status und Fehlerhinweise: oben mittig, ohne die Cover zu verschieben. */
     #message,
@@ -158,7 +162,7 @@
       border: 1px solid rgba(255, 205, 130, 0.75);
       border-radius: 12px;
       background: rgba(35, 25, 19, 0.9);
-      color: #ffe5ad;
+      color: var(--ink);
       font-size: 14px;
       line-height: 1.4;
       text-align: center;
@@ -192,6 +196,7 @@
         gap: 8px;
       }
 
+      body { --inset: 5px; }
       .book { padding: 3px; }
       .book-inner { padding: 2px; }
       #favorites { grid-auto-columns: 150px; gap: 8px; }
@@ -226,7 +231,7 @@
     }
     #sleep-shade.sleep-blackout .sleep-mark { display: flex; }
     .sleep-times button:disabled { opacity: .38; cursor: not-allowed; }
-    .sleep-open { position: fixed; z-index: 850; right: 16px; top: 16px; min-width: 46px; height: 42px; border-radius: 12px; background: #15130f; color: #ffe5ad; border: 2px solid #8b7351; font-size: 22px; }
+    .sleep-open { position: fixed; z-index: 850; right: calc(14px + var(--inset)); right: max(calc(14px + var(--inset)), calc(50% - 636px + var(--inset))); top: 12px; min-width: 46px; height: 46px; padding: 0; border-radius: 13px; background: rgba(25,20,15,.88); color: var(--ink); border: 2px solid var(--rim); font-size: 22px; }
     .sleep-open { -webkit-tap-highlight-color: transparent; transition: transform 120ms ease, background-color 120ms ease; touch-action: manipulation; }
     .sleep-open:active { transform: scale(.92); background-color: #3d3123; }
     .sleep-open:focus:not(:focus-visible) { outline: none; }
@@ -239,7 +244,7 @@
     body.coverflow-mode main > section { display: none !important; }
     body.coverflow-mode main > .topbar h1 { visibility: hidden; }
     body.coverflow-mode main > footer.version { visibility: hidden; }
-    body.coverflow-mode .sleep-open { z-index: 850; }
+    body.coverflow-mode .sleep-open { z-index: 850; right: 18px; }
     .saver-rows { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 14px 0 8px; pointer-events: auto; }
     .saver-row { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
     .saver-track { display: flex; width: max-content; gap: 0; will-change: transform; }
@@ -248,27 +253,26 @@
     .saver-tile.flow-active { background: conic-gradient(#eeb357 0% var(--track-progress), #64563f var(--track-progress) 100%); }
     .saver-tile.flow-active.flow-paused { background: conic-gradient(#a18a63 0% var(--track-progress), #494136 var(--track-progress) 100%); }
     .saver-row.flow-locked { touch-action: none; }
-    .flow-restart { position: absolute; z-index: 2; bottom: 10px; left: 10px; width: 36px; height: 36px; display: grid; place-items: center; border: 2px solid rgba(255,229,173,.85); border-radius: 12px; background: rgba(25,20,15,.88); color: #ffe5ad; font-size: 23px; line-height: 1; pointer-events: none; }
+    .flow-restart { position: absolute; z-index: 2; bottom: 10px; left: 10px; width: 36px; height: 36px; display: grid; place-items: center; border: 2px solid var(--rim); border-radius: 12px; background: rgba(25,20,15,.88); color: var(--ink); font-size: 23px; line-height: 1; pointer-events: none; }
     .flow-restart[hidden] { display: none; }
     .saver-tile.flow-active img { opacity: 1; }
     body.playback-focus .saver-tile:not(.flow-active) img { filter: brightness(.60); }
     .saver-set img { height: min(calc((100vh - 110px) / 3), 200px); height: min(calc((100dvh - 110px) / 3), 200px); width: min(calc((100vh - 110px) / 3), 200px); width: min(calc((100dvh - 110px) / 3), 200px); object-fit: cover; border-radius: 10px; opacity: 1; transition: opacity 200ms ease; box-shadow: 0 3px 14px #0008; }
-    .sleep-open.timer-active { border-color: #eeb357; font-size: 13px; min-width: 76px; right: 16px; }
+    .sleep-open.timer-active { border-color: var(--rim-timer); font-size: 13px; min-width: 76px; padding: 0 6px; }
     .sleep-dialog { position: fixed; inset: 0; z-index: 900; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 18px; }
     .sleep-dialog[hidden] { display: none; }
-    .sleep-panel { width: min(100%, 420px); max-height: 90%; overflow: auto; border-radius: 18px; background: #30291e; border: 2px solid #a18a63; padding: 18px; color: #f4e8d6; }
+    .sleep-panel { width: min(100%, 420px); max-height: 90%; overflow: auto; border-radius: 18px; background: #30291e; border: 2px solid var(--rim-panel); padding: 18px; }
     .sleep-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
     .sleep-heading h2 { margin: 0; }
-    .sleep-heading button { background: #17130e; color: #ffe5ad; border-radius: 10px; min-width: 44px; min-height: 44px; }
+    .sleep-heading button { background: #17130e; color: var(--ink); border: 2px solid var(--rim); border-radius: 12px; min-width: 44px; min-height: 44px; }
     .sleep-panel p { font-size: 14px; }
     .sleep-times { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-    .sleep-times button, .sleep-secondary { min-height: 50px; border-radius: 12px; background: #17130e; color: #ffe5ad; border: 2px solid #806c4d; font-weight: 700; }
+    .sleep-times button, .sleep-secondary { min-height: 50px; border-radius: 12px; background: #17130e; color: var(--ink); border: 2px solid var(--rim); font-weight: 700; }
     .sleep-times button:active, .sleep-secondary:active { background: #50402a; }
     .sleep-secondary { width: 100%; margin-top: 10px; }
     .sleep-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
     .sleep-actions .sleep-secondary { margin-top: 0; padding: 8px; }
-    .sleep-hint { color: #c7b99f; line-height: 1.4; }
-    #sleep-status { color: #ffe5ad; font-weight: 700; }
+    .sleep-hint { line-height: 1.4; }
 
     /* V1.13 Alpha 8: Sternenhimmel im jeweiligen Ansichtscontainer, unter den Covern. */
     #night-stars {
@@ -323,7 +327,7 @@
       #night-stars .night-shooting-star { animation: none; display: none; }
     }
     html.night-mode { background: #0b0b10; }
-    body.night-mode { background: #0b0b10; color: #b7b1b0; }
+    body.night-mode { background: #0b0b10; }
     body.night-mode #cover-screensaver { background: #0b0b10; }
     body.coverflow-mode #cover-screensaver .saver-rows { z-index: 1; }
     body.night-mode .book, body.night-mode .book-inner { background-color: transparent; }
@@ -332,7 +336,6 @@
     body.night-mode .cover img { filter: brightness(.48); }
     body.night-mode .saver-tile img { filter: brightness(.48); }
     body.night-mode.playback-focus .saver-tile:not(.flow-active) img { filter: brightness(.30); }
-    body.night-mode .sleep-open { background: #12121a; }
     @media (max-width: 650px) { .topbar { padding: 0 50px; } .topbar h1 { font-size: 19px; } .sleep-open.timer-active { font-size: 12px; min-width: 64px; } }
 
     /* Favoritenstern und Neustart auf dem Cover. */
@@ -349,8 +352,8 @@
       height: 42px;
       border-radius: 13px;
       background: rgba(25, 20, 15, 0.88);
-      color: #ffe5ad;
-      border: 2px solid rgba(255, 229, 173, 0.85);
+      color: var(--ink);
+      border: 2px solid var(--rim);
       font-size: 25px;
       line-height: 1;
       box-shadow: none;
@@ -386,6 +389,81 @@
       .favorite-star { top: 5px; right: 5px; }
       .restart { bottom: 5px; left: 5px; }
     }
+
+    /* Serien: Kachel als Coverstapel, geöffnet mit großer Zurück-Leiste. */
+    .series { position: relative; width: 100%; min-width: 0; padding: var(--inset); border-radius: 19px; transition: transform 120ms ease; }
+    .series.cover-pressed { transform: scale(.92); }
+    .series .favorite-star { top: calc(3% + 7px); right: calc(3% + 7px); }
+    .series .cover { overflow: visible; }
+    .series .cover::before, .series .cover::after { content: ''; position: absolute; inset: 0; border-radius: 13px; border: 2px solid #8d7850; }
+    .series .cover::before { background: #5d4e33; transform: rotate(4.5deg) scale(.97); }
+    .series .cover::after { background: #75623f; transform: rotate(-3.5deg) scale(.97); }
+    .series .cover img { position: relative; z-index: 1; border-radius: 13px; transform: scale(.94); }
+    .series-count { position: absolute; z-index: 2; right: 5%; bottom: 5%; padding: 5px 11px; border-radius: 12px; background: rgba(25,20,15,.9); color: var(--ink); border: 2px solid var(--rim); font-size: 16px; font-weight: 700; }
+    .series-name { height: 20px; margin: 6px 0 0; text-align: center; font-size: 16px; font-weight: 700; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .with-names .book { margin-bottom: 26px; }
+    .series.active { --track-progress: 0%; }
+    /* Gleicher Fortschrittsring wie bei .book.active, liegt zwischen Stapel und Cover. */
+    .series-ring { display: none; position: absolute; z-index: 1; inset: calc(3% - 4px); border-radius: 17px; }
+    .series.active .series-ring { display: block; }
+    .series.active .series-ring { background: conic-gradient(#eeb357 0% var(--track-progress), #64563f var(--track-progress) 100%); }
+    .series.active.paused .series-ring { background: conic-gradient(#a18a63 0% var(--track-progress), #494136 var(--track-progress) 100%); }
+    /* Folgenzahl füllt sich wie der Fortschrittsring, solange eine Folge aktiv ist. */
+    .series.active .series-count { background: linear-gradient(90deg, #8f6a28 var(--track-progress), rgba(25,20,15,.92) var(--track-progress)); }
+    .series.active.paused .series-count { background: linear-gradient(90deg, #665436 var(--track-progress), rgba(25,20,15,.92) var(--track-progress)); }
+    /* Der ganze Stapel wird wie die einzelnen Cover abgedunkelt. */
+    body.night-mode .series .cover img, body.night-mode .series .cover::before, body.night-mode .series .cover::after { filter: brightness(.48); }
+    body.night-mode .series.active .series-ring { background: conic-gradient(#877454 0% var(--track-progress), #302d32 var(--track-progress) 100%); }
+    body.night-mode .series.active.paused .series-ring { background: conic-gradient(#605748 0% var(--track-progress), #28262b var(--track-progress) 100%); }
+    body.playback-focus .series:not(.active) .cover img, body.playback-focus .series:not(.active) .cover::before, body.playback-focus .series:not(.active) .cover::after, body.playback-focus .series:not(.active) .series-count { filter: brightness(.60); }
+    body.playback-focus.night-mode .series:not(.active) .cover img, body.playback-focus.night-mode .series:not(.active) .cover::before, body.playback-focus.night-mode .series:not(.active) .cover::after { filter: brightness(.30); }
+    body.playback-focus .series:not(.active) .series-name { opacity: .6; }
+    #series-bar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 14px; padding: 12px 76px 12px var(--inset); background: var(--bg); }
+    #series-bar[hidden] { display: none; }
+    /* „Alle Hörspiele“ trennt nur von den Lieblingen, ohne sie ist die Überschrift überflüssig. */
+    #favorites-section[hidden] + #library #library-title { display: none; }
+    #library-title, #favorites-section h2 { margin-left: var(--inset); }
+    #series-bar h2 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+    /* Ohne STACK_NAMES bleibt der Name nur für Vorleseprogramme erhalten. */
+    html:not([data-stack-names="true"]) #series-bar h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    #series-back { flex: none; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px 0 14px; border-radius: 13px; background: rgba(25,20,15,.88); color: var(--ink); border: 2px solid var(--rim); font-size: 20px; font-weight: 700; -webkit-tap-highlight-color: transparent; transition: transform 120ms ease, background-color 120ms ease; }
+    #series-back span { font-size: 26px; line-height: 1; }
+    #series-back:active { transform: scale(.92); background-color: #3d3123; }
+    @media (max-width: 650px) { .series-count { font-size: 13px; padding: 3px 8px; } .series-name { font-size: 14px; } }
+
+    /* Alphabet: Leiste zum Springen, kleines Schild am ersten Cover jedes Buchstabens. */
+    #letters { position: sticky; top: 0; z-index: 20; padding: 12px calc(var(--inset) + 58px) 12px var(--inset); background: var(--bg); }
+    .letter-strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+    .letter-strip::-webkit-scrollbar, #letters[hidden] { display: none; }
+    /* Weiche Ränder: immer nur dort, wo es in dieser Richtung weitergeht (siehe updateFades). */
+    #letters::after, #series-bar::after, main::before, main::after { content: ''; position: absolute; left: 0; right: 0; height: 16px; pointer-events: none; opacity: 0; transition: opacity 150ms ease; }
+    #letters::after, #series-bar::after { top: 100%; background: linear-gradient(var(--bg), transparent); opacity: var(--soft, 0); transition: none; }
+    main::before, main::after { position: fixed; z-index: 19; height: 26px; }
+    main::before { top: 0; background: linear-gradient(var(--bg), transparent); }
+    main::after { bottom: 0; background: linear-gradient(transparent, var(--bg)); }
+    body.more-above main::before, body.more-below main::after { opacity: 1; }
+    .more-left, .more-right { --fade-l: 0px; --fade-r: 0px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent); }
+    .more-left { --fade-l: 26px; }
+    .more-right { --fade-r: 26px; }
+    #cover-screensaver::before, #cover-screensaver::after { content: ''; position: absolute; z-index: 2; top: 0; bottom: 0; width: 34px; pointer-events: none; }
+    #cover-screensaver::before { left: 0; background: linear-gradient(90deg, var(--bg), transparent); }
+    #cover-screensaver::after { right: 0; background: linear-gradient(90deg, transparent, var(--bg)); }
+    .letter-strip button { flex: none; min-width: 46px; height: 46px; border-radius: 13px; background: rgba(25,20,15,.88); color: var(--ink); border: 2px solid var(--rim); font-size: 21px; font-weight: 700; -webkit-tap-highlight-color: transparent; transition: transform 120ms ease, background-color 120ms ease; }
+    /* Mit laufendem Timer ist der Mondknopf breiter. */
+    body.timer-running #letters { padding-right: calc(var(--inset) + 90px); }
+    body.timer-running #series-bar { padding-right: 100px; }
+    .letter-strip button:active { transform: scale(.92); background-color: #3d3123; }
+    #grid .book, #grid .series { position: relative; }
+    /* Karteireiter oberhalb des Covers, damit kein Titel verdeckt wird. */
+    [data-alphabet="tabs"] #letters:not([hidden]) + #grid { row-gap: 32px; padding-top: 23px; }
+    /* Abschnitt über die ganze Breite: Buchstabe mit Linie darunter. */
+    .letter-section { grid-column: 1 / -1; margin: 12px var(--inset) 0; padding: 0 0 5px; border-bottom: 2px solid #8b7351; color: var(--ink); font-size: 25px; font-weight: 800; line-height: 1.1; }
+    .letter-section:first-child { margin-top: 0; }
+    body.night-mode .letter-section { border-color: #4a4034; }
+    .letter { position: absolute; top: -18px; left: 14px; min-width: 34px; height: 22px; padding: 0 8px; display: grid; place-items: center; border-radius: 9px 9px 0 0; background: rgba(25,20,15,.88); color: var(--ink); border: 2px solid var(--rim); border-bottom: 0; font-size: 16px; font-weight: 800; line-height: 1; pointer-events: none; }
+    /* Bei Stapeln steckt der Reiter hinter den schrägen Karten, sonst bliebe eine Lücke. */
+    .series .cover { z-index: 1; }
+    .series .letter { top: -21px; height: 44px; padding-bottom: 22px; }
 
     /* Während des Ladens bleibt der Ring dezent sichtbar. */
     .book.loading {
@@ -426,8 +504,10 @@
       <div id="favorites" class="grid"></div>
     </section>
 
-    <section>
-      <h2>📚 __T_ALL_STORIES__</h2>
+    <section id="library">
+      <div id="series-bar" hidden><button id="series-back" type="button"><span aria-hidden="true">←</span> __T_BACK__</button><h2 id="series-title"></h2></div>
+      <h2 id="library-title">📚 __T_ALL_STORIES__</h2>
+      <div id="letters" hidden><div class="letter-strip"></div></div>
       <div id="grid" class="grid"></div>
     </section>
 

@@ -22,8 +22,15 @@ const titles = {
   'u-boot': 'Unterwegs im U-Boot',
   'zirkus-am-see': 'Zirkus am See'
 };
+// Erfundene Autoren, damit sich auch GROUP_BY=author ausprobieren lässt.
+const authors = {
+  'mondwal': 'Frida Funkel', 'gluehwuermchen': 'Frida Funkel', 'igel-im-schnee': 'Frida Funkel',
+  'rakete-rosalie': 'Onkel Knister', 'u-boot': 'Onkel Knister', 'kleine-bergbahn': 'Onkel Knister',
+  'leuchtturm-raetsel': 'Lotte Laterne', 'papageieninsel': 'Lotte Laterne', 'ballonfahrt': 'Lotte Laterne',
+  'baerenbaeckerei': 'Benno Brezel', 'fuchs-im-herbstwald': 'Wanda Wald', 'zirkus-am-see': 'Toni Tusch'
+};
 const items = Object.entries(titles)
-  .map(([id, title]) => ({ id, mediaType: 'book', updatedAt: 1, media: { metadata: { title }, coverPath: id } }))
+  .map(([id, title]) => ({ id, mediaType: 'book', updatedAt: 1, media: { metadata: { title, authorName: authors[id] }, coverPath: id } }))
   .sort((a, b) => a.media.metadata.title.localeCompare(b.media.metadata.title, 'de'));
 const covers = new Map(items.map(({ id }) => [id, readFileSync(new URL(`./covers/${id}.webp`, import.meta.url))]));
 

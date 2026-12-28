@@ -46,6 +46,18 @@ Die Hörspielbox bietet eine kindgerechte Oberfläche mit großen Hörspielcover
   </tr>
   <tr>
     <td align="center" valign="top" width="50%">
+      <img src="docs/screenshots/stacks.webp" alt="Hörspiele als Coverstapel nach Autor" width="350"><br>
+      <strong>Stapel</strong><br>
+      <sub>Optional nach Serie, Autor oder Ordner zusammengefasst</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="docs/screenshots/stacks-playing.webp" alt="Coverstapel mit laufendem Hörspiel" width="350"><br>
+      <strong>Stapel bei der Wiedergabe</strong><br>
+      <sub>Goldener Ring zeigt, in welchem Stapel etwas läuft</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="50%">
       <img src="docs/screenshots/coverflow.webp" alt="CoverFlow mit ausgewähltem Hörspiel" width="350"><br>
       <strong>CoverFlow</strong><br>
       <sub>Drei Reihen, die sanft vorbeiziehen</sub>
@@ -64,6 +76,28 @@ Die Hörspielbox bietet eine kindgerechte Oberfläche mit großen Hörspielcover
     </td>
   </tr>
 </table>
+
+<strong>Alphabetische Unterteilung: drei Varianten zur Auswahl (ALPHABET)</strong>
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/alphabet-off.webp" alt="Übersicht ohne alphabetische Unterteilung" width="230"><br>
+      <strong>off</strong><br>
+      <sub>Standard, ohne Unterteilung</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/alphabet-tabs.webp" alt="Übersicht mit Buchstabenleiste und Karteireitern" width="230"><br>
+      <strong>tabs</strong><br>
+      <sub>Karteireiter über den Covern</sub>
+    </td>
+    <td align="center" valign="top" width="33%">
+      <img src="docs/screenshots/alphabet-sections.webp" alt="Übersicht mit Buchstabenleiste und Abschnitten" width="230"><br>
+      <strong>sections</strong><br>
+      <sub>Abschnitte mit Linie</sub>
+    </td>
+  </tr>
+</table>
 </div>
 
 Die Screenshots zeigen die mitgelieferte Beispielbibliothek. Titel und Cover sind frei erfunden und eigens für dieses Projekt gezeichnet. Echte Hörspiele sind nicht enthalten.
@@ -72,7 +106,8 @@ Die Screenshots zeigen die mitgelieferte Beispielbibliothek. Titel und Cover sin
 
 * Große Cover und eine einfache Bedienung per Touchscreen.
 * Classic Mode und animierter CoverFlow.
-* Favoriten durch langes Drücken auf ein Cover.
+* Favoriten durch langes Drücken auf ein Cover oder einen ganzen Stapel.
+* Optionale Stapel nach Serie, Autor oder Ordner (`GROUP_BY`) und alphabetische Unterteilung mit Buchstabenleiste (`ALPHABET`).
 * Wiedergabe, Pause und Neustart eines Hörspiels.
 * Nachtmodus mit einstellbaren Sternen und Sternschnuppen.
 * Einschlaftimer mit 15, 30 oder 45 Minuten sowie Hörspielende.
@@ -104,7 +139,7 @@ Die aktuelle Version steht zentral in `package.json`.
 ## Bedienung
 
 * Cover antippen: Hörspiel starten oder pausieren.
-* Cover drei Sekunden gedrückt halten: Favorit hinzufügen oder entfernen (nur in der Classic-Ansicht, nicht im CoverFlow).
+* Cover oder Stapel drei Sekunden gedrückt halten: Favorit hinzufügen oder entfernen (nur in der Classic-Ansicht, nicht im CoverFlow).
 * Neustartknopf auf dem aktiven Cover: Hörspiel von Anfang an starten.
 * Mondmenü: Nachtmodus, Einschlaftimer, Display abdunkeln und Wechsel zwischen Classic und CoverFlow.
 
@@ -137,7 +172,7 @@ Die aktuelle Version steht zentral in `package.json`.
 2. Mit `docker compose up -d` starten.
 3. `http://<IP-des-Hosts>:3080` auf dem Anzeigegerät öffnen.
 
-Update: `docker compose pull` und danach `docker compose up -d`. Statt `latest` lässt sich auch eine feste Version wie `1.17.1` eintragen.
+Update: `docker compose pull` und danach `docker compose up -d`. Statt `latest` lässt sich auch eine feste Version wie `1.18.0` eintragen.
 
 ### Selbst bauen
 
@@ -231,6 +266,9 @@ Die Variablen gelten für alle Installationsarten. Bei Docker Compose werden sie
 | `DEBUG` | Optional: `true` aktiviert Diagnose in Docker-Logs, Standard `false` |
 | `PORT` | Optional: interner HTTP Port, Standard `3080` |
 | `REFRESH_MINUTES` | Optional: Abstand in ganzen Minuten, in dem Geräte nach neuen Hörspielen und Covern fragen, Standard `5`, Bereich `1` bis `1440`; `0` schaltet die Aktualisierung ab |
+| `GROUP_BY` | Optional: Stapel in der Übersicht, `off` (Standard, alle Cover einzeln, `name` bewirkt dasselbe), `series` (Serien als Stapel), `author` (Autoren als Stapel) oder `folder` (Ordner als Stapel) |
+| `ALPHABET` | Optional: alphabetische Unterteilung mit Buchstabenleiste, `off` (Standard), `tabs` (Karteireiter über den Covern) oder `sections` (Abschnitte mit Linie) |
+| `STACK_NAMES` | Optional: Namen unter den Stapeln und im geöffneten Stapel anzeigen, `true` oder `false`, Standard `false` |
 | `LOUDNESS` | Optional: `true` gleicht unterschiedlich laute Hörspiele an, Standard `false` |
 | `LOUDNESS_TARGET` | Optional: Ziellautstärke in LUFS, Standard `-23`, Bereich `-40` bis `-10`; kleinere Werte sind leiser |
 | `STAR_COUNT` | Optional: feste Sternenzahl von 1 bis 200; `0` oder leer verwendet MIN/MAX |
@@ -246,6 +284,13 @@ Die Variablen gelten für alle Installationsarten. Bei Docker Compose werden sie
 Beispiele für Unraid unter **Docker → Hörspielbox → Edit → Add another Path, Port, Variable, Label or Device → Variable**:
 
 * Persönliche Ansprache: `CHILD_NAME` als Key und den gewünschten Namen als Value eintragen. Beispielsweise ergibt `CHILD_NAME=Timo` die Überschrift „🌈 Timo’s Hörspielbox!“ und `CHILD_NAME=Johannes` die Überschrift „🌈 Hörspielbox von Johannes!“ (so bei allen Namen auf s, ß oder z). Ohne Namen oder bei einem Wert aus Leerzeichen erscheinen „(M)eine Hörspielbox!“ und „Gute Nacht!“.
+* Stapel nach Serie: `GROUP_BY=series`. Ab zwei Folgen wird eine Serie zu einem Coverstapel, einzelne Hörspiele bleiben unverändert. Dafür muss in Audiobookshelf bei jedem Hörspiel das Feld „Serie“ ausgefüllt sein, mit Folgennummer für die richtige Reihenfolge. Folgen ohne Nummer stehen am Ende.
+* Stapel nach Autor: `GROUP_BY=author`. Praktisch, wenn die Serien in Audiobookshelf als Autor eingetragen sind.
+* Stapel nach Ordner: `GROUP_BY=folder`. Praktisch, wenn die Dateien gut sortiert, Serie und Autor in Audiobookshelf aber nicht gepflegt sind. Es zählt der Ordner direkt über dem Hörspiel: Aus `Nachtgeschichten/01 - Der Mondwal` wird der Stapel „Nachtgeschichten“, sortiert nach Ordner- oder Dateiname. Hörspiele direkt im Hauptordner bleiben einzeln. Gleichnamige Ordner bleiben getrennte Stapel und zeigen den ganzen Pfad.
+* Mehrere Serien oder Autoren: Das Hörspiel liegt dann in jedem dieser Stapel. In den Lieblingen und im CoverFlow erscheint es nur einmal. CoverFlow zeigt weiterhin alle Hörspiele einzeln.
+* Namen der Stapel: `STACK_NAMES=true` zeigt sie unter den Stapeln und neben dem Zurück-Knopf. Vor allem bei der Gruppierung nach Autor sinnvoll, weil der Autor meist nicht auf dem Cover steht.
+* Stapel als Favorit: Neue Folgen sind automatisch dabei. Wird die Serie, der Autor oder der Ordner umbenannt, muss der Stapel neu markiert werden.
+* Alphabet: `ALPHABET=sections` für große Bibliotheken, `ALPHABET=tabs` für kleinere. Artikel zählen dabei nicht, „Der Mondwal“ steht unter M.
 * Englische Oberfläche: `UI_LANGUAGE=en`. Mit `CHILD_NAME=Timo` lautet die Überschrift dann „🌈 Timo’s Story Box!“, mit `CHILD_NAME=Jonas` „🌈 Story Box for Jonas!“. Auch die Meldungen im Docker-Log sind dann englisch. Titel und Cover kommen unverändert aus Audiobookshelf.
 * Feste Anzahl: `STAR_COUNT=100`
 * Zufällige Anzahl: `STAR_COUNT_MIN=50` und `STAR_COUNT_MAX=100` (dabei `STAR_COUNT` nicht setzen)
@@ -290,7 +335,7 @@ Auf einem Entwicklungsrechner mit Node.js (mindestens 22) und `zip`:
 
 ```sh
 npm run check:version
-npm run release -- 1.17.1
+npm run release -- 1.18.0
 ```
 
 Das Releaseskript aktualisiert die Version in `package.json`, prüft die Versionsverwendung und erzeugt ein ZIP mit passendem Dateinamen. Die Versionshistorie steht in [`CHANGELOG.md`](CHANGELOG.md). Die Beispielversion oben entspricht diesem Release.

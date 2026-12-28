@@ -56,6 +56,64 @@ const DEBUG = starBoolean('DEBUG', false);
 const REFRESH_MINUTES = starNumber('REFRESH_MINUTES', 5, 0, 1440);
 // Optionaler Lautstärkeausgleich: laute Hörspiele auf ein gemeinsames Niveau absenken.
 const LOUDNESS = starBoolean('LOUDNESS', false);
+// Übersicht: off (oder name) = einzelne Cover, series/author/folder = ab zwei Hörspielen ein Stapel.
+const choice = (name, values) => {
+  const value = (process.env[name] || '').trim().toLowerCase();
+  if (value && !values.includes(value)) console.warn(msg('invalidValue', {name, fallback: values[0]}));
+  return values.includes(value) ? value : values[0];
+};
+const GROUP_BY = choice('GROUP_BY', ['off', 'name', 'series', 'author', 'folder']);
+// tabs = Karteireiter über den Covern, sections = eigener Abschnitt mit Linie je Buchstabe.
+const ALPHABET = choice('ALPHABET', ['off', 'tabs', 'sections']);
+// Namen unter den Stapeln, die Cover sind meist schon beschriftet.
+const STACK_NAMES = starBoolean('STACK_NAMES', false);
+// Feste Kennung, damit ein ganzer Stapel wie ein Hörspiel als Favorit gespeichert werden kann.
+const stack = (name, order = '') => ({name, order, id: 'stack-' + crypto.createHash('sha256').update(name).digest('hex').slice(0, 24)});
+// ABS liefert mehrere Serien („Name #Folge“) oder Autoren in einem Text, jeweils durch Komma getrennt.
+// Namen können selbst ein Komma enthalten, deshalb gewinnt der längste Eintrag, den ABS als Namen kennt.
+function splitNames(text, known) {
+  const parts = String(text || '').split(', '), entries = [];
+  for (let from = 0; from < parts.length;) {
+    let entry = null, to = parts.length;
+    for (; to > from && !entry; to--) {
+      const part = parts.slice(from, to).join(', ').trim(), [, name, order] = /^(.+) #((?:(?!, )[^#])+)$/.exec(part) || [];
+      if (known.has(part)) entry = {name: part, order: ''};
+      else if (name && known.has(name.trim())) entry = {name: name.trim(), order: order.trim()};
+      else if (to === from + 1) entry = name ? {name: name.trim(), order: order.trim()} : {name: part, order: ''};
+    }
+    if (entry.name && !entries.some(({name}) => name === entry.name)) entries.push(entry);
+    from = to + 1;
+  }
+  return entries;
+}
+// Es zählt der Ordner direkt über dem Hörspiel, sortiert wird nach Ordner- oder Dateiname.
+function folderOf(item) {
+  const parts = String(item.relPath || '').split('/').filter(Boolean), order = parts.pop();
+  return parts.length ? [{...stack(parts.join('/'), order), name: parts.at(-1), path: parts.join(' / ')}] : [];
+}
+// Gleichnamige Ordner an verschiedenen Orten, etwa „Staffel 1“, bekommen den ganzen Pfad als Namen.
+function separateFolders(books) {
+  const ids = new Map(), groups = books.flatMap(book => book.groups);
+  for (const {name, id} of groups) ids.set(name, (ids.get(name) || new Set()).add(id));
+  for (const group of groups) if (ids.get(group.name).size > 1) group.name = group.path;
+}
+// Ein Hörspiel gehört zu jedem seiner Stapel. order legt die Reihenfolge im geöffneten Stapel fest.
+function groupsOf(item, known) {
+  if (GROUP_BY === 'off' || GROUP_BY === 'name') return [];
+  if (GROUP_BY === 'folder') return folderOf(item);
+  const metadata = item.media?.metadata || {};
+  const series = splitNames(metadata.seriesName, known.series);
+  if (GROUP_BY === 'series') return series.map(({name, order}) => stack(name, order));
+  // Folgen ohne Nummer stehen auch hier am Ende ihrer Serie.
+  const order = series.length ? `${series[0].name} #${series[0].order || '999999'}` : '';
+  return splitNames(metadata.authorName, known.authors).map(({name}) => stack(name, order));
+}
+async function knownNames(libraryId) {
+  // Ohne diese Liste wird einfach an jedem Komma getrennt.
+  const data = !['series', 'author'].includes(GROUP_BY) ? {} : await api(`/api/libraries/${encodeURIComponent(libraryId)}/filterdata`).catch(() => ({}));
+  const names = list => new Set((Array.isArray(list) ? list : []).map(entry => String(entry?.name || '').trim()).filter(Boolean));
+  return {series: names(data?.series), authors: names(data?.authors)};
+}
 const LOUDNESS_TARGET = starDecimal('LOUDNESS_TARGET', -23, -40, -10);
 const CHILD_NAME = process.env.CHILD_NAME?.trim();
 const escapeHtmlText = value => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -64,6 +122,9 @@ const pageText = {
   __SLEEP_TITLE__: escapeHtmlText(texts.sleepTitle(CHILD_NAME)),
   __APP_VERSION__: APP_VERSION,
   __DEBUG__: String(DEBUG),
+  __GROUP_BY__: GROUP_BY,
+  __ALPHABET__: ALPHABET,
+  __STACK_NAMES__: String(STACK_NAMES),
   __REFRESH_MINUTES__: String(REFRESH_MINUTES),
   __LANGUAGE__: UI_LANGUAGE,
   // Als JSON-Datenblock in der Seite, daher darf kein „<“ darin vorkommen.
@@ -424,16 +485,18 @@ const handler = async (req,res) => {
     const libs = (libraries.libraries || []).filter(x => x.mediaType === 'book' && (!LIBRARY || x.id === LIBRARY));
     const books=[], measurable=[];
     for(const lib of libs) {
+      const known = await knownNames(lib.id);
       let page=0,total=0;
       do {
         const data=await api(`/api/libraries/${encodeURIComponent(lib.id)}/items?limit=100&page=${page}&sort=media.metadata.title`);
         const results=data.results || [];
         measurable.push(...results.filter(x=>x.mediaType==='book'));
-        books.push(...results.filter(x=>x.mediaType==='book').map(x=>({id:x.id,title:x.media?.metadata?.title || x.media?.title || msg('untitled'),cover:`/api/cover/${x.id}?v=${rememberCoverVersion(x)}`})));
+        books.push(...results.filter(x=>x.mediaType==='book').map(x=>({id:x.id,title:x.media?.metadata?.title || x.media?.title || msg('untitled'),cover:`/api/cover/${x.id}?v=${rememberCoverVersion(x)}`,groups:groupsOf(x, known)})));
         total=Number(data.total || 0);page++;
         if(!results.length) break;
       } while(page*100<total && page<100);
     }
+    if (GROUP_BY === 'folder') separateFolders(books);
     queueLoudness(measurable);
     return json(res,200,{books});
   }

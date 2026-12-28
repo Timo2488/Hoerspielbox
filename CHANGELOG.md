@@ -1,3 +1,14 @@
+## 1.18.0
+
+- Neue optionale Variable `GROUP_BY`: `series`, `author` oder `folder` fasst Hörspiele ab zwei Titeln nach Serie, Autor oder Ordner zu einem Coverstapel zusammen. Mit mehreren Serien oder Autoren liegt ein Hörspiel in jedem dieser Stapel. Antippen öffnet den Stapel in der richtigen Reihenfolge, und läuft ein Hörspiel daraus, zeigt der Stapel dessen Fortschritt. Standard ist `off`, also alle Cover einzeln wie bisher.
+- Neue optionale Variable `ALPHABET`: alphabetische Unterteilung mit Buchstabenleiste zum Springen, als Karteireiter (`tabs`) oder als Abschnitte mit Linie (`sections`). Standard ist `off`.
+- Neue optionale Variable `STACK_NAMES`: zeigt die Namen unter den Stapeln und im geöffneten Stapel. Standard ist `false`.
+- Ganze Stapel lassen sich wie einzelne Hörspiele durch langes Drücken als Favorit speichern.
+- Einheitliche Gestaltung: Knöpfe, Gute-Nacht-Fenster und Texte haben überall dieselben Farben und Umrandungen, am Tag hell und im Nachtmodus gedimmt. Der Mondknopf hat jetzt die Größe der Buchstabenknöpfe.
+- Die Überschrift „Alle Hörspiele“ erscheint nur noch, wenn darüber Lieblinge stehen.
+- Weiche Ränder zeigen beim Scrollen, wo es weitergeht: in der Übersicht, bei den Lieblingen, in der Buchstabenleiste und im CoverFlow. Überschriften, Leisten und Mondknopf schließen bündig mit den Covern ab.
+- Behoben: Nach langem Drücken konnte das Loslassen auf Touchgeräten als Antippen zählen und das Hörspiel starten.
+
 ## 1.17.1
 
 - Favoritenleiste: Ein neuer Liebling an erster Stelle ist sofort ganz zu sehen und rutscht nicht mehr links aus dem Bild.
