@@ -137,7 +137,7 @@ Die aktuelle Version steht zentral in `package.json`.
 2. Mit `docker compose up -d` starten.
 3. `http://<IP-des-Hosts>:3080` auf dem Anzeigegerät öffnen.
 
-Update: `docker compose pull` und danach `docker compose up -d`. Statt `latest` lässt sich auch eine feste Version wie `1.17.0` eintragen.
+Update: `docker compose pull` und danach `docker compose up -d`. Statt `latest` lässt sich auch eine feste Version wie `1.17.1` eintragen.
 
 ### Selbst bauen
 
@@ -245,8 +245,8 @@ Die Variablen gelten für alle Installationsarten. Bei Docker Compose werden sie
 
 Beispiele für Unraid unter **Docker → Hörspielbox → Edit → Add another Path, Port, Variable, Label or Device → Variable**:
 
-* Persönliche Ansprache: `CHILD_NAME` als Key und den gewünschten Namen als Value eintragen. Beispielsweise ergibt `CHILD_NAME=Timo` die Überschrift „🌈 Timo’s Hörspielbox!“ und `CHILD_NAME=Johannes` die Überschrift „🌈 Johannes Hörspielbox!“ (Namen auf s oder ß bleiben unverändert). Ohne Namen oder bei einem Wert aus Leerzeichen erscheinen „(M)eine Hörspielbox!“ und „Gute Nacht!“.
-* Englische Oberfläche: `UI_LANGUAGE=en`. Mit `CHILD_NAME=Timo` lautet die Überschrift dann „🌈 Timo’s Story Box!“. Auch die Meldungen im Docker-Log sind dann englisch. Titel und Cover kommen unverändert aus Audiobookshelf.
+* Persönliche Ansprache: `CHILD_NAME` als Key und den gewünschten Namen als Value eintragen. Beispielsweise ergibt `CHILD_NAME=Timo` die Überschrift „🌈 Timo’s Hörspielbox!“ und `CHILD_NAME=Johannes` die Überschrift „🌈 Hörspielbox von Johannes!“ (so bei allen Namen auf s, ß oder z). Ohne Namen oder bei einem Wert aus Leerzeichen erscheinen „(M)eine Hörspielbox!“ und „Gute Nacht!“.
+* Englische Oberfläche: `UI_LANGUAGE=en`. Mit `CHILD_NAME=Timo` lautet die Überschrift dann „🌈 Timo’s Story Box!“, mit `CHILD_NAME=Jonas` „🌈 Story Box for Jonas!“. Auch die Meldungen im Docker-Log sind dann englisch. Titel und Cover kommen unverändert aus Audiobookshelf.
 * Feste Anzahl: `STAR_COUNT=100`
 * Zufällige Anzahl: `STAR_COUNT_MIN=50` und `STAR_COUNT_MAX=100` (dabei `STAR_COUNT` nicht setzen)
 * Deutlich heller: `STAR_BRIGHTNESS=9`
@@ -290,7 +290,7 @@ Auf einem Entwicklungsrechner mit Node.js (mindestens 22) und `zip`:
 
 ```sh
 npm run check:version
-npm run release -- 1.17.0
+npm run release -- 1.17.1
 ```
 
 Das Releaseskript aktualisiert die Version in `package.json`, prüft die Versionsverwendung und erzeugt ein ZIP mit passendem Dateinamen. Die Versionshistorie steht in [`CHANGELOG.md`](CHANGELOG.md). Die Beispielversion oben entspricht diesem Release.

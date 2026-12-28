@@ -291,6 +291,9 @@ function refreshFavorites() {
   const ids = new Set(favorites);
   const fav = $('favorites');
   const selected = books.filter(book => ids.has(book.id));
+  // Vor dem Einblenden messen: Scroll-Snap hält sonst das bisher erste Cover am Rand fest,
+  // und ein davor eingefügtes neues Cover verschwindet links.
+  const atStart = fav.scrollLeft < 10;
   $('favorites-section').hidden = selected.length === 0;
 
   // Vorhandene Karten behalten ihre Event-Listener, Bilder und ihren Zustand.
@@ -304,6 +307,7 @@ function refreshFavorites() {
     const atIndex = fav.children[index];
     if (atIndex !== card) fav.insertBefore(card, atIndex || null);
   });
+  if (atStart) fav.scrollLeft = 0;
 
   document.querySelectorAll('.book').forEach(card => {
     const star = card.querySelector('.favorite-star');

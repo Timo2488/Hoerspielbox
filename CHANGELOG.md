@@ -1,3 +1,8 @@
+## 1.17.1
+
+- Favoritenleiste: Ein neuer Liebling an erster Stelle ist sofort ganz zu sehen und rutscht nicht mehr links aus dem Bild.
+- Persönliche Überschrift: Bei Namen auf s, ß oder z heißt es jetzt „Hörspielbox von Johannes!“, auf Englisch bei Namen auf s „Story Box for Johannes!“.
+
 ## 1.17.0
 
 - Oberfläche und Docker-Logs wahlweise auf Deutsch oder Englisch über die neue optionale Variable `UI_LANGUAGE` (`de` oder `en`, Standard `de`).

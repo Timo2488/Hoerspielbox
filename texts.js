@@ -5,8 +5,8 @@
 //   server: Meldungen von server.js im Docker-Log und in Fehlerantworten
 export const TEXTS = {
   de: {
-    // „Timo’s“ und „Alex’s“, Namen auf s oder ß bleiben unverändert („Johannes“).
-    boxTitle: name => name ? `${/[sß]$/i.test(name) ? name : `${name}’s`} Hörspielbox!` : '(M)eine Hörspielbox!',
+    // „Timo’s Hörspielbox!“, bei Namen auf s, ß oder z „Hörspielbox von Johannes!“.
+    boxTitle: name => name ? (/[sßz]$/i.test(name) ? `Hörspielbox von ${name}!` : `${name}’s Hörspielbox!`) : '(M)eine Hörspielbox!',
     sleepTitle: name => name ? `Gute Nacht, ${name}!` : 'Gute Nacht!',
     page: {
       T_SLEEP_QUESTION: 'Wie lange soll das Hörspiel noch laufen?',
@@ -84,7 +84,8 @@ export const TEXTS = {
     }
   },
   en: {
-    boxTitle: name => name ? `${name}’s Story Box!` : 'My Story Box!',
+    // „Timo’s Story Box!“, bei Namen auf s „Story Box for Jonas!“.
+    boxTitle: name => name ? (/s$/i.test(name) ? `Story Box for ${name}!` : `${name}’s Story Box!`) : 'My Story Box!',
     sleepTitle: name => name ? `Good night, ${name}!` : 'Good night!',
     page: {
       T_SLEEP_QUESTION: 'How long should the story keep playing?',
