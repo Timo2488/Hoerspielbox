@@ -14,87 +14,82 @@ Die Hörspielbox bietet eine kindgerechte Oberfläche mit großen Hörspielcover
 <div align="center">
 <table>
   <tr>
-    <td align="center" colspan="2">
+    <td align="center" colspan="6">
       <img src="docs/screenshots/classic.webp" alt="Classic-Bibliothek der Hörspielbox" width="720"><br>
       <strong>Classic-Ansicht</strong><br>
       <sub>Lieblinge oben, darunter alle Hörspiele</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="50%">
+    <td align="center" valign="top" colspan="3" width="50%">
       <img src="docs/screenshots/classic-playing.webp" alt="Aktives Hörspiel im Classic Mode" width="350"><br>
       <strong>Wiedergabe</strong><br>
       <sub>Goldener Ring zeigt den Fortschritt</sub>
     </td>
-    <td align="center" valign="top" width="50%">
+    <td align="center" valign="top" colspan="3" width="50%">
       <img src="docs/screenshots/classic-night.webp" alt="Classic Mode mit Sternenhimmel" width="350"><br>
       <strong>Nachtmodus</strong><br>
       <sub>Gedimmte Cover vor Sternenhimmel</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="50%">
+    <td align="center" valign="top" colspan="3" width="50%">
       <img src="docs/screenshots/classic-night-playing.webp" alt="Aktives Hörspiel im Nachtmodus" width="350"><br>
       <strong>Wiedergabe im Nachtmodus</strong><br>
       <sub>Restzeit des Timers oben rechts</sub>
     </td>
-    <td align="center" valign="top" width="50%">
+    <td align="center" valign="top" colspan="3" width="50%">
       <img src="docs/screenshots/sleep-timer.webp" alt="Einschlaftimer und Mondmenü" width="350"><br>
       <strong>Einschlaftimer</strong><br>
       <sub>15, 30, 45 Minuten oder bis Hörspielende</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="50%">
+    <td align="center" valign="top" colspan="3" width="50%">
       <img src="docs/screenshots/stacks.webp" alt="Hörspiele als Coverstapel nach Autor" width="350"><br>
       <strong>Stapel</strong><br>
       <sub>Optional nach Serie, Autor oder Ordner zusammengefasst</sub>
     </td>
-    <td align="center" valign="top" width="50%">
+    <td align="center" valign="top" colspan="3" width="50%">
       <img src="docs/screenshots/stacks-playing.webp" alt="Coverstapel mit laufendem Hörspiel" width="350"><br>
       <strong>Stapel bei der Wiedergabe</strong><br>
       <sub>Goldener Ring zeigt, in welchem Stapel etwas läuft</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" valign="top" width="50%">
+    <td align="center" valign="top" colspan="2" width="33%">
+      <img src="docs/screenshots/alphabet-off.webp" alt="Übersicht ohne alphabetische Unterteilung" width="225"><br>
+      <strong>Ohne Alphabet</strong><br>
+      <sub>Standard, ALPHABET=off</sub>
+    </td>
+    <td align="center" valign="top" colspan="2" width="33%">
+      <img src="docs/screenshots/alphabet-tabs.webp" alt="Übersicht mit Buchstabenleiste und Karteireitern" width="225"><br>
+      <strong>Alphabet mit Karteireitern</strong><br>
+      <sub>Optional, ALPHABET=tabs</sub>
+    </td>
+    <td align="center" valign="top" colspan="2" width="33%">
+      <img src="docs/screenshots/alphabet-sections.webp" alt="Übersicht mit Buchstabenleiste und Abschnitten" width="225"><br>
+      <strong>Alphabet mit Abschnitten</strong><br>
+      <sub>Optional, ALPHABET=sections</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" colspan="3" width="50%">
       <img src="docs/screenshots/coverflow.webp" alt="CoverFlow mit ausgewähltem Hörspiel" width="350"><br>
       <strong>CoverFlow</strong><br>
       <sub>Drei Reihen, die sanft vorbeiziehen</sub>
     </td>
-    <td align="center" valign="top" width="50%">
+    <td align="center" valign="top" colspan="3" width="50%">
       <img src="docs/screenshots/coverflow-night.webp" alt="CoverFlow mit Sternen" width="350"><br>
       <strong>CoverFlow im Nachtmodus</strong><br>
       <sub>Dieselbe Ansicht, abgedunkelt</sub>
     </td>
   </tr>
   <tr>
-    <td align="center" colspan="2">
+    <td align="center" colspan="6">
       <img src="docs/screenshots/starfield.webp" alt="Sternenhimmel mit Sternschnuppe" width="720"><br>
       <strong>Sternenhimmel</strong><br>
       <sub>Erscheint nachts nach 30 Sekunden Ruhe, mit gelegentlichen Sternschnuppen</sub>
-    </td>
-  </tr>
-</table>
-
-<strong>Alphabetische Unterteilung: drei Varianten zur Auswahl (ALPHABET)</strong>
-
-<table>
-  <tr>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/alphabet-off.webp" alt="Übersicht ohne alphabetische Unterteilung" width="230"><br>
-      <strong>off</strong><br>
-      <sub>Standard, ohne Unterteilung</sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/alphabet-tabs.webp" alt="Übersicht mit Buchstabenleiste und Karteireitern" width="230"><br>
-      <strong>tabs</strong><br>
-      <sub>Karteireiter über den Covern</sub>
-    </td>
-    <td align="center" valign="top" width="33%">
-      <img src="docs/screenshots/alphabet-sections.webp" alt="Übersicht mit Buchstabenleiste und Abschnitten" width="230"><br>
-      <strong>sections</strong><br>
-      <sub>Abschnitte mit Linie</sub>
     </td>
   </tr>
 </table>
